@@ -42,7 +42,7 @@ apps/web/
     │   ├── notes/           날적이 카드, 남기기·삭제 Drawer
     │   ├── notices/         공지 카드, 공지 Drawer
     │   ├── settings/        설정 Drawer, 다크 모드
-    │   └── admin/           관리자 화면 (/admin: 마스터 PIN 로그인, 요약·방문자 목록·활동 기록·방문자 한 명(이름 붙이기)·마스터 PIN 바꾸기. 따로 불러옴. visitor-name: 쿠키 값 → 별명·색, visitor-badge: 방문자 표시)
+    │   └── admin/           관리자 화면 (/admin: 마스터 PIN 로그인, 요약·방문자 목록·활동 기록·방문자 한 명·마스터 PIN 바꾸기. 따로 불러옴. visitor-name: 쿠키 값 → 4글자·색, visitor-badge: 방문자 표시)
     ├── components/          여러 기능이 같이 쓰는 화면 부품
     │   ├── ui/              기본 부품 (shadcn: button, drawer, popover, sonner …)
     │   ├── sheet/           Drawer 공용 부품 (틀·입력 부품·PIN 단계·키보드 처리)
@@ -213,7 +213,6 @@ Express 앱 — src/app.ts가 조립. 등록한 순서대로 하나씩 통과한
 | `note.ts` | notes | 날적이 글·PIN |
 | `notice.ts` | notices | 공지 글·올린 시각 |
 | `setting.ts` | settings | 서버 설정을 "이름 → 값" 문서로. 지금은 `masterPin`(마스터 PIN 해시) 하나 |
-| `visitor-label.ts` | visitor_labels | 방문자(브라우저 쿠키 하나)에 관리자가 붙인 이름 ("홍길동 폰"). `_id`가 방문자 id. 관리자 화면의 모든 기록에 함께 보인다 (베타 의견 2026-11-30) |
 | `activity.ts` | activities | 활동 기록 한 건: 언제·서버·방문자 id·IP·기기·동작·대상·바뀌기 전후·어떤 PIN(own/master, 값 없음)·결과. 1년 뒤 자동 삭제(TTL 인덱스) |
 
 모든 모델에 `createdAt`·`updatedAt`을 서버가 자동으로 채운다 (B-5부터 만들거나 고친 문서).
@@ -228,7 +227,7 @@ Express 앱 — src/app.ts가 조립. 등록한 순서대로 하나씩 통과한
 | `notices.ts` | `GET·POST /notices`(마스터 PIN), `GET·DELETE /notices/:id`, `POST /notices/check-pin` |
 
 주소 규칙 (B-10): 복수형 + 주소 안의 id (`/teams/:id`), 만들기 201 `{ id }`·수정 200 `{ id }`·삭제 204(본문 없음). 오류는 모두 `{ error: { code, message, issues? } }` (코드 목록은 `packages/shared`의 `API_ERROR_CODES`)
-| `admin.ts` | 관리자: 로그인·로그아웃·로그인 상태, 활동 기록 찾기(방문 빼고 보기), 방문자 목록·한 명·이름 붙이기, 요약, 마스터 PIN 바꾸기 (로그인한 요청만 — 라우터 안의 `requireAdmin` 미들웨어) |
+| `admin.ts` | 관리자: 로그인·로그아웃·로그인 상태, 활동 기록 찾기(방문 빼고 보기), 방문자 목록(쿠키 값·IP로 찾기)·한 명, 요약, 마스터 PIN 바꾸기 (로그인한 요청만 — 라우터 안의 `requireAdmin` 미들웨어) |
 | `health.ts` | `GET /health` 서버·DB가 살아 있는지 (배포 확인용) |
 | `visits.ts` | `POST /visits` 웹을 열 때 한 번 "방문" 기록 |
 

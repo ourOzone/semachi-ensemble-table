@@ -435,6 +435,8 @@ const AddTeamForm = ({
                                     open={dueOpen}
                                     text={due ? `${formatLongDate(due)}까지` : null}
                                     placeholder="삭제 날짜 선택"
+                                    // 달력 위에 두어 늘 보이게 (베타 의견 2026-11-30, 이전: 달력 아래 Hint)
+                                    hint="이 날짜 이후에 자동으로 삭제돼요"
                                     onClick={() => setDueOpen(!dueOpen)}
                                 />
                                 {dueOpen && (
@@ -447,7 +449,6 @@ const AddTeamForm = ({
                                         }}
                                     />
                                 )}
-                                <Hint>이 날짜 이후에 자동으로 삭제돼요</Hint>
                             </div>
                         )}
                     </Section>

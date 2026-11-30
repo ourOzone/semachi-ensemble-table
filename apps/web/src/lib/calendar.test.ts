@@ -12,6 +12,7 @@ import {
     formatSlotRange,
     formatWeekRange,
     getBoardDays,
+    getBoardLastDate,
     getSundayWeekStart,
     toDaysSchedule,
     getEnsembleSchedule,
@@ -580,6 +581,17 @@ describe('합주판 보기 방식 (26차)', () => {
         // 토요일에도 그 주 일요일, 일요일이면 그날
         expect(fmt(getSundayWeekStart(dayjs('2026-11-28T23:00'), 1))).toBe('2026-11-29 00:00');
         expect(fmt(getSundayWeekStart(dayjs('2026-11-29T09:00'), 0))).toBe('2026-11-29 00:00');
+    });
+
+    it('getBoardLastDate: 합주판 마지막 주(12주 뒤)의 토요일 (베타 의견 2026-11-30)', () => {
+        // 월 11/30 → 12주 뒤 주는 2/21(일) ~ 2/27(토)
+        expect(fmt(getBoardLastDate(dayjs('2026-11-30T15:00')))).toBe('2027-02-27 00:00');
+        // 그 주의 토·일도 같은 주 기준 (토요일엔 그날의 주, 일요일엔 새 주)
+        expect(fmt(getBoardLastDate(dayjs('2026-12-05T23:00')))).toBe('2027-02-27 00:00');
+        expect(fmt(getBoardLastDate(dayjs('2026-12-06T09:00')))).toBe('2027-03-06 00:00');
+        // 합주판의 마지막 열과 같은 날
+        const lastColumn = getBoardDays(wed, 12, 'weekday')[6]!.date;
+        expect(fmt(getBoardLastDate(wed))).toBe(fmt(lastColumn));
     });
 
     it('오늘부터 보기: 오늘 ~ 6일 뒤, 다음 주부터는 일~토', () => {

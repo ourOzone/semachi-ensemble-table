@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { ko } from 'react-day-picker/locale';
 import { CalendarDays, ChevronDown, Info } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { attachScrollFade } from '@/components/ui/scroll-fade';
+import { getBoardLastDate } from '@/lib/calendar';
 import { cn } from '@/lib/utils';
 import { boxShape, pressable } from './drawer-parts';
 
@@ -140,51 +141,75 @@ export function Segmented<T extends boolean | string>({
     );
 }
 
-/** 달력을 펼치고 접는 줄 (고른 날짜, 없으면 안내 문구) */
+/**
+ * 달력을 펼치고 접는 줄 (고른 날짜, 없으면 안내 문구).
+ * hint: 날짜 아래 작은 회색 한두 줄 ("이 날짜 이후에 자동으로 삭제돼요" 등). 베타 의견 2026-11-30: 안내가 달력 아래에 있으면
+ * 6주짜리 달(줄이 하나 더)에서 스크롤 밖으로 밀려 보이지 않았다 → 달력 위의 이 줄 안에 두어 늘 보이게
+ */
 export const DateToggle = ({
     open,
     text,
     placeholder,
+    hint,
     onClick,
 }: {
     open: boolean;
     text: string | null;
     placeholder: string;
+    hint?: ReactNode;
     onClick: () => void;
-}) => (
-    <button
-        type="button"
-        aria-expanded={open}
-        className={cn(
-            pressable,
-            boxShape,
-            'flex h-14 w-full items-center justify-between gap-3 border border-neutral-200 bg-surface px-4 text-left hover:bg-neutral-50',
-        )}
-        onClick={onClick}
-    >
-        <span className="flex min-w-0 items-center gap-2.5">
-            <CalendarDays className="size-5 shrink-0 text-neutral-500" aria-hidden />
-            <span
-                className={cn(
-                    'truncate text-[16px]',
-                    text ? 'font-bold text-ink' : 'text-neutral-500',
-                )}
-            >
-                {text ?? placeholder}
-            </span>
-        </span>
-        <ChevronDown
+}) => {
+    // 버튼 이름은 날짜만, 안내는 설명으로 읽힌다
+    const hintId = useId();
+    return (
+        <button
+            type="button"
+            aria-expanded={open}
+            aria-label={text ?? placeholder}
+            aria-describedby={hint ? hintId : undefined}
             className={cn(
-                'size-5 shrink-0 text-neutral-400 transition-transform duration-200',
-                open && 'rotate-180',
+                pressable,
+                boxShape,
+                'flex min-h-14 w-full items-center justify-between gap-3 border border-neutral-200 bg-surface px-4 py-2.5 text-left hover:bg-neutral-50',
             )}
-            aria-hidden
-        />
-    </button>
-);
+            onClick={onClick}
+        >
+            <span className="flex min-w-0 items-center gap-2.5">
+                <CalendarDays className="size-5 shrink-0 text-neutral-500" aria-hidden />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                    <span
+                        className={cn(
+                            'truncate text-[16px]',
+                            text ? 'font-bold text-ink' : 'text-neutral-500',
+                        )}
+                    >
+                        {text ?? placeholder}
+                    </span>
+                    {hint && (
+                        <span
+                            id={hintId}
+                            className="text-[13px] leading-snug break-keep text-neutral-500"
+                        >
+                            {hint}
+                        </span>
+                    )}
+                </span>
+            </span>
+            <ChevronDown
+                className={cn(
+                    'size-5 shrink-0 text-neutral-400 transition-transform duration-200',
+                    open && 'rotate-180',
+                )}
+                aria-hidden
+            />
+        </button>
+    );
+};
 
 /**
  * 달력: min(오늘, 반복 종료는 시작 날짜)부터 max(있으면: 팀 삭제 예정일, V-3 10차)까지 고를 수 있다.
+ * max가 없거나 더 뒤여도 합주판에서 볼 수 있는 마지막 날(lib/calendar의 getBoardLastDate, 12주 뒤 토요일)까지만
+ * (베타 의견 2026-11-30, 이전: 끝없이). 그 뒤 달로는 넘어가지 않는다.
  * 토요일은 파랑, 일요일은 빨강 (23차)
  */
 export const DatePicker = ({
@@ -199,7 +224,13 @@ export const DatePicker = ({
     onSelect: (date: Dayjs) => void;
 }) => {
     const first = min.startOf('day');
-    const last = max?.startOf('day');
+    const boardLast = getBoardLastDate(dayjs());
+    const last = max && max.isBefore(boardLast, 'day') ? max.startOf('day') : boardLast;
+    // 고를 수 있는 기간 밖의 날짜(수정할 때의 옛 값)면 첫 달부터 보여준다
+    const shown =
+        selected && !selected.isBefore(first, 'day') && !selected.isAfter(last, 'day')
+            ? selected
+            : first;
     return (
         <div className={`${boxShape} mt-2 border border-neutral-200 bg-surface p-2`}>
             {/* 넓은 화면(PC 520px)에서 너무 퍼지지 않게 폭을 제한 */}
@@ -211,14 +242,10 @@ export const DatePicker = ({
                     // 일요일부터 (25차, 이전: 합주판과 같이 월요일부터)
                     weekStartsOn={0}
                     selected={selected?.toDate()}
-                    defaultMonth={(selected ?? first).toDate()}
+                    defaultMonth={shown.toDate()}
                     startMonth={first.toDate()}
-                    endMonth={last?.toDate()}
-                    disabled={
-                        last
-                            ? [{ before: first.toDate() }, { after: last.toDate() }]
-                            : { before: first.toDate() }
-                    }
+                    endMonth={last.toDate()}
+                    disabled={[{ before: first.toDate() }, { after: last.toDate() }]}
                     showOutsideDays={false}
                     onSelect={(picked) => onSelect(dayjs(picked).startOf('day'))}
                     modifiers={{

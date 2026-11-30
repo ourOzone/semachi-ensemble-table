@@ -116,9 +116,11 @@ const TeamChips = ({ teams, eventGroups, onAddTeam, loading = false }: TeamChips
 
     return (
         <>
-            {/* 머리 줄: "팀" + 팀 추가 (V-3 1차, 이전: 목록 맨 끝의 점선 칩) */}
-            <div className="mb-2.5 flex items-center justify-between gap-3 md:mb-3">
-                <h2 className="text-[17px] font-bold text-ink md:text-[20px]">팀</h2>
+            {/*
+              머리 줄: 팀 추가만 오른쪽에 (V-3 1차에 "팀" 제목 + 팀 추가, 이전: 목록 맨 끝의 점선 칩.
+              베타 의견 2026-11-30: "팀" 제목은 필요 없다 → 지움)
+            */}
+            <div className="mb-2.5 flex items-center justify-end md:mb-3">
                 <AddPill label="팀 추가" onClick={onAddTeam} />
             </div>
             {/*

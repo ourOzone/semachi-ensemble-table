@@ -393,6 +393,15 @@ export function getSundayWeekStart(now: Dayjs, offset: number): Dayjs {
     return today.subtract(today.day(), 'day').add(offset * 7, 'day');
 }
 
+/**
+ * 합주판에서 볼 수 있는 마지막 날 (MAX_WEEK_OFFSET주 뒤 주의 토요일 0시).
+ * 날짜를 고르는 달력(합주 날짜·반복 종료·팀 자동 삭제)은 이 날까지만 고를 수 있다 (베타 의견 2026-11-30:
+ * 합주판에서 볼 수 없는 날을 고르지 않게). 예: 2026-11-30(월) → 2027-02-27(토)
+ */
+export function getBoardLastDate(now: Dayjs): Dayjs {
+    return getSundayWeekStart(now, MAX_WEEK_OFFSET).add(6, 'day');
+}
+
 /** 합주판의 한 열 */
 export interface BoardDay {
     date: Dayjs;

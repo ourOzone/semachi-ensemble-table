@@ -37,6 +37,7 @@ import { getRepeatEnd } from '@/lib/ensemble';
 import {
     eventsOnDate,
     findOverlapLimit,
+    getBoardLastDate,
     MAX_OVERLAP,
     overlapping,
     type CalendarEvent,
@@ -50,7 +51,7 @@ import { useTeams } from '@/queries/teams';
 import { useDrawerStore } from '@/stores/drawer';
 import type { TimeSlot } from '@/types/index';
 import { useAddEnsembleStore, type AddEnsemblePreset, type EditTarget } from './add-ensemble-store';
-import { DatePicker, DateToggle, Hint, Section, Segmented } from '@/components/sheet/form-parts';
+import { DatePicker, DateToggle, Section, Segmented } from '@/components/sheet/form-parts';
 import { useKeyboardSheet } from '@/components/sheet/keyboard-sheet';
 import PinStep from '@/components/sheet/pin-step';
 import {
@@ -296,9 +297,17 @@ const AddEnsembleForm = ({
             ? getRepeatEnd(allTeams.find((one) => one.id === team.id)?.due, dayjs())
             : null;
     const repeatEndOn = hasRepeatEnd || (repeat === true && teamDue !== null);
+    // 팀 삭제 예정일 뒤의 합주 날짜(팀을 바꿨거나 합주판에서 그 뒤 칸을 눌렀을 때)는 다시 고르게 한다
+    // (베타 의견 2026-11-30, 이전: 합주 날짜는 팀 삭제 예정일 뒤로도 고를 수 있었다)
+    const dateTooLate = date !== null && teamDue !== null && date.isAfter(teamDue, 'day');
+    // 반복 종료 기본값은 팀 삭제 예정일 (베타 의견 2026-11-30, 이전: 비어 있어 직접 골라야 했다).
+    // 합주판에서 볼 수 있는 기간 밖(옛 팀)이면 기본값 없이 직접 고른다
+    const defaultRepeatEnd =
+        teamDue && !teamDue.isAfter(getBoardLastDate(dayjs()), 'day') ? teamDue : null;
     // 팀 삭제 예정일 뒤로 고른 종료 날짜(팀을 바꾼 경우 등)는 다시 고르게 한다
     const pickedRepeatEnd =
-        repeatEnd && teamDue && repeatEnd.isAfter(teamDue, 'day') ? null : repeatEnd;
+        (repeatEnd && teamDue && repeatEnd.isAfter(teamDue, 'day') ? null : repeatEnd) ??
+        defaultRepeatEnd;
     const { data: allEnsembles = [] } = useQuery(ensemblesQueryOptions);
     const ensembles = edit
         ? allEnsembles.filter(({ _id: ensembleId }) => ensembleId !== edit.id)
@@ -322,9 +331,11 @@ const AddEnsembleForm = ({
           ? '반복 여부를 골라 주세요'
           : !date
             ? '날짜를 골라 주세요'
-            : repeat && repeatEndOn && !pickedRepeatEnd
-              ? '종료 날짜를 골라 주세요'
-              : null;
+            : dateTooLate
+              ? '날짜를 다시 골라 주세요'
+              : repeat && repeatEndOn && !pickedRepeatEnd
+                ? '종료 날짜를 골라 주세요'
+                : null;
     // 수정: 지금 값에서 바뀐 것이 없으면 저장할 수 없다
     const unchanged =
         edit !== null &&
@@ -522,6 +533,14 @@ const AddEnsembleForm = ({
                             open={dateOpen}
                             text={date ? formatLongDate(date) : null}
                             placeholder="날짜 선택"
+                            hint={
+                                teamDue && (
+                                    <span className={cn(dateTooLate && 'text-red-700')}>
+                                        팀이 {formatLongDate(teamDue)} 이후에 자동으로 삭제돼서, 그
+                                        날짜까지만 고를 수 있어요
+                                    </span>
+                                )
+                            }
                             onClick={() => {
                                 // 달력을 열면 소제목이 맨 위로 (달력 전체가 보이게)
                                 if (!dateOpen) scrollToSection('date');
@@ -529,7 +548,13 @@ const AddEnsembleForm = ({
                             }}
                         />
                         {dateOpen && (
-                            <DatePicker selected={date} min={dayjs()} onSelect={pickDate} />
+                            <DatePicker
+                                selected={date}
+                                min={dayjs()}
+                                // 팀 삭제 예정일까지 (없으면 합주판 기간 끝까지, DatePicker가 정한다)
+                                max={teamDue}
+                                onSelect={pickDate}
+                            />
                         )}
                     </Section>
 
@@ -666,6 +691,12 @@ const AddEnsembleForm = ({
                                                 : null
                                         }
                                         placeholder="종료 날짜 선택"
+                                        // 달력 위에 두어 늘 보이게 (베타 의견 2026-11-30, 이전: 달력 아래 Hint 두 줄)
+                                        hint={
+                                            teamDue
+                                                ? `이 날짜 이후에 자동으로 삭제돼요. 팀 삭제 날짜인 ${formatLongDate(teamDue)}까지만 고를 수 있어요`
+                                                : '이 날짜 이후에 자동으로 삭제돼요'
+                                        }
                                         onClick={() => {
                                             if (!repeatEndOpen) scrollToSection('end');
                                             setRepeatEndOpen(!repeatEndOpen);
@@ -682,13 +713,6 @@ const AddEnsembleForm = ({
                                                 scrollToSection('end');
                                             }}
                                         />
-                                    )}
-                                    <Hint>이 날짜 이후에 자동으로 삭제돼요</Hint>
-                                    {teamDue && (
-                                        <Hint className="mt-1">
-                                            팀이 {formatLongDate(teamDue)} 이후에 자동으로 삭제돼서,
-                                            그 날짜까지만 고를 수 있어요
-                                        </Hint>
                                     )}
                                 </div>
                             )}

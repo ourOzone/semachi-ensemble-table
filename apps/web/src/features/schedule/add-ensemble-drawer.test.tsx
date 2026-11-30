@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { url } from '@/constants/index';
 import { useDrawerStore } from '@/stores/drawer';
 import type { EnsembleResponse } from '@/types/index';
-import { ensembles, mockInitialData } from '@/test/fixtures';
+import { ensembles, mockInitialData, teams } from '@/test/fixtures';
 import { findDialog } from '@/test/queries';
 import { renderApp } from '@/test/render';
 import { countOf, recordRequests } from '@/test/requests';
@@ -568,5 +568,99 @@ describe('합주 잡기 Drawer: 스크롤·막대 끌기', () => {
         expect(description()).toBe('11월 21일 토요일 · 22:00 – 24:00');
         // 막대를 끄는 동안에는 Drawer를 스크롤하지 않는다
         expect(scrollTo).not.toHaveBeenCalled();
+    });
+});
+
+// 베타 의견 (2026-11-30): 달력은 합주판에서 볼 수 있는 기간(12주 뒤 토요일)까지만, 팀 삭제 날짜가 있으면 합주 날짜·반복 종료도
+// 그 날짜까지, 반복 종료 기본값은 팀 삭제 날짜. 오늘 11/20(금) → 합주판 마지막 날은 2027-02-13(토)
+describe('합주 잡기 Drawer: 고를 수 있는 날짜', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 10, 20, 10, 0));
+        mockInitialData();
+        server.use(http.post(`${url}/teams/:id/check-pin`, () => HttpResponse.json(true)));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    /** 테스트밴드에 자동 삭제 날짜를 둔다 */
+    function mockTeamDue(due: string) {
+        server.use(
+            http.get(`${url}/teams`, () =>
+                HttpResponse.json([
+                    { ...teams[0]!, due: `${due}T00:00:00.000Z` },
+                    ...teams.slice(1),
+                ]),
+            ),
+        );
+    }
+
+    it('달력은 합주판 마지막 날(12주 뒤 토요일)까지만, 그 뒤 달로는 넘어가지 않는다', async () => {
+        const user = userEvent.setup();
+        renderApp();
+        const drawer = await openFromEmptySlot(user, '11월 21일 토 12:00');
+        await user.click(drawer.getByRole('button', { name: '11월 21일 토요일' }));
+
+        for (let i = 0; i < 3; i++) {
+            await user.click(drawer.getByRole('button', { name: '다음 달로 이동' }));
+        }
+        expect(drawer.getByRole('button', { name: /2027년 2월 13일 토요일/ })).toBeEnabled();
+        expect(drawer.getByRole('button', { name: /2027년 2월 14일 일요일/ })).toBeDisabled();
+        expect(drawer.getByRole('button', { name: '다음 달로 이동' })).toHaveAttribute(
+            'aria-disabled',
+            'true',
+        );
+    });
+
+    it('팀 삭제 날짜가 있으면 합주 날짜는 그날까지, 반복 종료는 그날로 채워져 저장된다', async () => {
+        mockTeamDue('2026-11-25');
+        let posted: Record<string, unknown> | undefined;
+        server.use(
+            http.post(`${url}/ensembles`, async ({ request }) => {
+                posted = (await request.json()) as Record<string, unknown>;
+                return HttpResponse.json({ id: 'new' });
+            }),
+        );
+        const user = userEvent.setup();
+        renderApp();
+        const drawer = await openFromEmptySlot(user, '11월 21일 토 12:00');
+        await user.click(drawer.getByRole('radio', { name: '테스트밴드' }));
+        await user.click(drawer.getByRole('radio', { name: '매주 반복' }));
+
+        // 반복 종료: 팀 삭제 날짜가 기본값, 안내는 달력 위 줄에
+        const end = drawer.getByRole('button', { name: '11월 25일 수요일까지' });
+        expect(end).toHaveAccessibleDescription(/팀 삭제 날짜인 11월 25일 수요일까지만/);
+
+        // 합주 날짜 달력: 팀 삭제 날짜 다음 날부터는 고를 수 없다
+        const date = drawer.getByRole('button', { name: '11월 21일 토요일' });
+        expect(date).toHaveAccessibleDescription(/팀이 11월 25일 수요일 이후에 자동으로 삭제돼서/);
+        await user.click(date);
+        expect(drawer.getByRole('button', { name: /2026년 11월 25일 수요일/ })).toBeEnabled();
+        expect(drawer.getByRole('button', { name: /2026년 11월 26일 목요일/ })).toBeDisabled();
+        await user.click(date);
+
+        await user.click(drawer.getByRole('button', { name: '합주 잡기' }));
+        await user.type(
+            within(await findDialog('합주를 잡을까요?')).getByLabelText('PIN 4자리'),
+            '1234',
+        );
+        expect(await screen.findByText('합주를 잡았어요.')).toBeInTheDocument();
+        expect(posted).toMatchObject({ repeat: true, due: '2026-11-25' });
+    });
+
+    it('합주판에서 팀 삭제 날짜 뒤의 칸을 눌렀으면 날짜를 다시 고르게 한다', async () => {
+        mockTeamDue('2026-11-20');
+        const user = userEvent.setup();
+        renderApp();
+        const drawer = await openFromEmptySlot(user, '11월 21일 토 12:00');
+        await user.click(drawer.getByRole('radio', { name: '테스트밴드' }));
+        await user.click(drawer.getByRole('radio', { name: '한 번만' }));
+
+        expect(drawer.getByRole('button', { name: '날짜를 다시 골라 주세요' })).toBeDisabled();
+        await user.click(drawer.getByRole('button', { name: '11월 21일 토요일' }));
+        await user.click(drawer.getByRole('button', { name: /2026년 11월 20일 금요일/ }));
+        expect(drawer.getByRole('button', { name: '합주 잡기' })).toBeEnabled();
     });
 });

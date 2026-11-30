@@ -32,6 +32,7 @@ import { getEnsembleSchedule, isSlotFull } from '@/lib/calendar';
 import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import { getRepeatEnd } from '@/lib/ensemble';
+import { objectIdTime } from '@/lib/notes';
 import { ensemblesQueryOptions } from '@/queries/ensembles';
 import { useTeams } from '@/queries/teams';
 import { useDrawerStore } from '@/stores/drawer';
@@ -228,6 +229,11 @@ const EnsembleInfoDrawer = ({
         // 서버 기록도 반복일 때만 (일회성을 반복으로 바꾼 직후에는 다시 불러오기 전까지 기록의 due가 일회성 날짜다)
         const record = ensembleList?.find(({ _id: ensembleId }) => ensembleId === ensemble.id);
         const repeatEnd = ensemble.repeat && record?.repeat ? getRepeatEnd(record.due, now) : null;
+        // 최종 수정 시각 (베타 의견 2026-11-30): 고친 적이 있으면 고친 때, 없으면 잡은 때.
+        // 서버 기록이 없는 옛 합주(B-5 전에 만들고 새 서버가 고친 적 없음)는 id(ObjectId)에 든 만든 시각
+        const modifiedAt = record
+            ? (record.updatedAt ?? record.createdAt ?? objectIdTime(record._id))
+            : null;
         // 반복 종료 날짜 뒤로는 미룰 수 없다 (24차, 이전: 12/10에 끝나는 합주를 12/15로 미룰 수 있었다)
         const skipTo = next.add(7, 'day');
         const canSkip = !repeatEnd || !skipTo.isAfter(repeatEnd, 'day');
@@ -451,6 +457,11 @@ const EnsembleInfoDrawer = ({
                             </ActionButton>
                         </div>
                     </div>
+                    {modifiedAt !== null && (
+                        <p className="mt-4 text-right text-[11px] text-neutral-400 tabular-nums">
+                            최종 수정 {dayjs(modifiedAt).format('YYYY.MM.DD HH:mm:ss')}
+                        </p>
+                    )}
                 </div>
 
                 {!isEvent && (

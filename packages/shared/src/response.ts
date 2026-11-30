@@ -33,6 +33,10 @@ export const ensembleResponseSchema = z
         repeat: z.boolean(),
         nextDate: z.string(),
         due: z.string(),
+        /** 서버가 채우는 만든·마지막으로 바꾼 시각 (O6, B-5부터). 그 전에 만든 옛 합주에는 없고, 새 서버가 고치면 updatedAt만 생긴다.
+         *  합주 정보 Drawer의 "최종 수정" (베타 의견 2026-11-30) */
+        createdAt: z.string().optional(),
+        updatedAt: z.string().optional(),
         // type('무기한'·'일회성')은 없앴다 (B-8 D3: repeat·due로 나타냄). 옛 데이터에 남아 있어도 버린다
     })
     // 범위 밖·시작 > 끝인 합주는 항목 단위 검증(getList)에서 제외된다 (3-10). 합주표(7 x 30) 배열 접근이 이 범위를 전제로 한다.

@@ -103,6 +103,34 @@ describe('합주표', () => {
         expect(countOf(requests, 'GET /ensembles/ensemble-1')).toBe(0);
     });
 
+    // 베타 의견 (2026-11-30): 구석에 작게 "최종 수정 yyyy.mm.dd hh:mm:ss" (한국 시간)
+    // 고친 때 → 없으면 잡은 때 → 둘 다 없으면 id(ObjectId)에 든 만든 시각 → 그것도 아니면 표시하지 않는다
+    it.each([
+        [
+            '고친 적 있음: 고친 때',
+            { createdAt: '2026-11-18T01:00:00.000Z', updatedAt: '2026-11-19T05:03:22.000Z' },
+            '최종 수정 2026.11.19 14:03:22',
+        ],
+        [
+            '고친 적 없음: 잡은 때',
+            { createdAt: '2026-11-18T01:00:00.000Z' },
+            '최종 수정 2026.11.18 10:00:00',
+        ],
+        // 0x691d3c00 = 2025-11-19 03:39:44 UTC
+        [
+            '옛 합주: id에 든 만든 시각',
+            { _id: '691d3c00aaaaaaaaaaaaaaaa' },
+            '최종 수정 2025.11.19 12:39:44',
+        ],
+        ['알 수 없음: 표시 안 함', {}, null],
+    ])('최종 수정 시각 — %s', async (_name, extra, expected) => {
+        server.use(
+            http.get(`${url}/ensembles`, () => HttpResponse.json([{ ...ensembles[0]!, ...extra }])),
+        );
+        const { dialog } = await openEnsembleInfo();
+        expect(within(dialog).queryByText(/최종 수정/)?.textContent ?? null).toBe(expected);
+    });
+
     it('닫기 버튼을 누르면 닫힌다', async () => {
         const { user, dialog } = await openEnsembleInfo();
 

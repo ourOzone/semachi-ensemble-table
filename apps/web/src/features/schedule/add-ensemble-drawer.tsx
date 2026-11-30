@@ -37,7 +37,7 @@ import { getRepeatEnd } from '@/lib/ensemble';
 import {
     eventsOnDate,
     findOverlapLimit,
-    getBoardLastDate,
+    getPickerLastDate,
     MAX_OVERLAP,
     overlapping,
     type CalendarEvent,
@@ -301,9 +301,9 @@ const AddEnsembleForm = ({
     // (베타 의견 2026-11-30, 이전: 합주 날짜는 팀 삭제 예정일 뒤로도 고를 수 있었다)
     const dateTooLate = date !== null && teamDue !== null && date.isAfter(teamDue, 'day');
     // 반복 종료 기본값은 팀 삭제 예정일 (베타 의견 2026-11-30, 이전: 비어 있어 직접 골라야 했다).
-    // 합주판에서 볼 수 있는 기간 밖(옛 팀)이면 기본값 없이 직접 고른다
+    // 달력으로 고를 수 있는 기간(26주) 밖(옛 팀)이면 기본값 없이 직접 고른다
     const defaultRepeatEnd =
-        teamDue && !teamDue.isAfter(getBoardLastDate(dayjs()), 'day') ? teamDue : null;
+        teamDue && !teamDue.isAfter(getPickerLastDate(dayjs()), 'day') ? teamDue : null;
     // 팀 삭제 예정일 뒤로 고른 종료 날짜(팀을 바꾼 경우 등)는 다시 고르게 한다
     const pickedRepeatEnd =
         (repeatEnd && teamDue && repeatEnd.isAfter(teamDue, 'day') ? null : repeatEnd) ??
@@ -536,8 +536,7 @@ const AddEnsembleForm = ({
                             hint={
                                 teamDue && (
                                     <span className={cn(dateTooLate && 'text-red-700')}>
-                                        팀이 {formatLongDate(teamDue)} 이후에 자동으로 삭제돼서, 그
-                                        날짜까지만 고를 수 있어요
+                                        팀이 {formatDate(teamDue)}에 삭제돼요.
                                     </span>
                                 )
                             }
@@ -692,11 +691,8 @@ const AddEnsembleForm = ({
                                         }
                                         placeholder="종료 날짜 선택"
                                         // 달력 위에 두어 늘 보이게 (베타 의견 2026-11-30, 이전: 달력 아래 Hint 두 줄)
-                                        hint={
-                                            teamDue
-                                                ? `이 날짜 이후에 자동으로 삭제돼요. 팀 삭제 날짜인 ${formatLongDate(teamDue)}까지만 고를 수 있어요`
-                                                : '이 날짜 이후에 자동으로 삭제돼요'
-                                        }
+                                        // 팀 삭제 날짜 뒤는 달력에서 고를 수 없어 따로 알리지 않는다 (베타 의견 2026-11-30)
+                                        hint="이 날짜 이후에 자동으로 삭제돼요"
                                         onClick={() => {
                                             if (!repeatEndOpen) scrollToSection('end');
                                             setRepeatEndOpen(!repeatEndOpen);

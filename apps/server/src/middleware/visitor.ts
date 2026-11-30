@@ -4,8 +4,7 @@ import type { RequestHandler } from 'express';
 
 const VISITOR_COOKIE = 'semachi_vid';
 const VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1년 (초)
-/** 방문자 id(쿠키 값) 형식: UUID */
-export const VISITOR_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function parseCookies(header: string | undefined) {
     const cookies: Record<string, string> = {};
@@ -31,7 +30,7 @@ export const visitor: RequestHandler = (req, res, next) => {
     let visitorId = parseCookies(req.headers.cookie)[VISITOR_COOKIE];
 
     // 없거나 형식이 이상한 값(로그 조작 시도 등)이면 새로 발급
-    if (!visitorId || !VISITOR_ID_RE.test(visitorId)) {
+    if (!visitorId || !UUID_RE.test(visitorId)) {
         visitorId = crypto.randomUUID();
     }
 

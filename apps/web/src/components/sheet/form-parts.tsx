@@ -4,7 +4,7 @@ import { ko } from 'react-day-picker/locale';
 import { CalendarDays, ChevronDown, Info } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { attachScrollFade } from '@/components/ui/scroll-fade';
-import { getBoardLastDate } from '@/lib/calendar';
+import { getPickerLastDate } from '@/lib/calendar';
 import { cn } from '@/lib/utils';
 import { boxShape, pressable } from './drawer-parts';
 
@@ -208,7 +208,7 @@ export const DateToggle = ({
 
 /**
  * 달력: min(오늘, 반복 종료는 시작 날짜)부터 max(있으면: 팀 삭제 예정일, V-3 10차)까지 고를 수 있다.
- * max가 없거나 더 뒤여도 합주판에서 볼 수 있는 마지막 날(lib/calendar의 getBoardLastDate, 12주 뒤 토요일)까지만
+ * max가 없거나 더 뒤여도 lib/calendar의 getPickerLastDate(26주 뒤 주의 토요일, 합주판은 12주)까지만
  * (베타 의견 2026-11-30, 이전: 끝없이). 그 뒤 달로는 넘어가지 않는다.
  * 토요일은 파랑, 일요일은 빨강 (23차)
  */
@@ -224,8 +224,8 @@ export const DatePicker = ({
     onSelect: (date: Dayjs) => void;
 }) => {
     const first = min.startOf('day');
-    const boardLast = getBoardLastDate(dayjs());
-    const last = max && max.isBefore(boardLast, 'day') ? max.startOf('day') : boardLast;
+    const pickerLast = getPickerLastDate(dayjs());
+    const last = max && max.isBefore(pickerLast, 'day') ? max.startOf('day') : pickerLast;
     // 고를 수 있는 기간 밖의 날짜(수정할 때의 옛 값)면 첫 달부터 보여준다
     const shown =
         selected && !selected.isBefore(first, 'day') && !selected.isAfter(last, 'day')

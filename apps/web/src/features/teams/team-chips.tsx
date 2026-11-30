@@ -14,6 +14,8 @@ const SKELETON_WIDTHS = [64, 92, 58, 84, 70, 100, 60, 78];
 //   "전체"를 누르면 화면 폭 전체로 펼치고, 펼친 동안 버튼은 "닫기"가 된다. (높이만 부드럽게 바뀜. 투명도 애니메이션은 흰색으로 깜빡여 뺐다)
 // - V-3 1차: "팀 추가"는 목록 맨 끝(펼치거나 끝까지 밀어야 보였다) → 머리 줄 오른쪽. 팀 아닌 일정은 묶음(소모임 / 회의 등)마다
 //   새 줄에서 시작하고(펼쳤을 때·PC), 합주판 블록과 같은 줄무늬
+// - 베타 의견 (2026-11-30): "팀" 제목을 지우고, 혼자 한 줄을 차지하던 "팀 추가"를 팀 목록 줄의 오른쪽 끝으로.
+//   모바일에서 밀고 있는 동안은 "전체"처럼 + 원만 남는다. 펼치면 "닫기" 바로 뒤
 
 export interface Chip {
     key: string;
@@ -114,15 +116,10 @@ const TeamChips = ({ teams, eventGroups, onAddTeam, loading = false }: TeamChips
         </>
     );
 
+    const addButton = <AddPill label="팀 추가" onClick={onAddTeam} compact={scrolled} />;
+
     return (
         <>
-            {/*
-              머리 줄: 팀 추가만 오른쪽에 (V-3 1차에 "팀" 제목 + 팀 추가, 이전: 목록 맨 끝의 점선 칩.
-              베타 의견 2026-11-30: "팀" 제목은 필요 없다 → 지움)
-            */}
-            <div className="mb-2.5 flex items-center justify-end md:mb-3">
-                <AddPill label="팀 추가" onClick={onAddTeam} />
-            </div>
             {/*
               팀 목록 판 (V-3 2차): 다크 모드에서 쨍한 팀 색이 아주 어두운 카드 바로 위에 있으면 강해 보여, 한 단계 밝은 바탕을 깐다.
               밝은 모드도 카드보다 흐린 회색 판으로 묶는다 (9차, 사용자 요청). 음수 여백 = 안쪽 여백이라 판이 칩 줄과 맞는다
@@ -143,6 +140,7 @@ const TeamChips = ({ teams, eventGroups, onAddTeam, loading = false }: TeamChips
                         // 펼침: "전체" 버튼도 같은 줄에 두어 버튼 아래까지 화면 폭 전체로 줄바꿈
                         <div className="flex flex-wrap gap-1.5">
                             {allButton}
+                            {addButton}
                             {chips}
                         </div>
                     ) : (
@@ -159,6 +157,8 @@ const TeamChips = ({ teams, eventGroups, onAddTeam, loading = false }: TeamChips
                             >
                                 {chips}
                             </div>
+                            {/* 오른쪽 끝 (PC는 여러 줄로 펼쳐지므로 첫 줄 높이에 맞춰 위로) */}
+                            <div className="shrink-0 self-start">{addButton}</div>
                         </div>
                     )}
                 </TeamList>

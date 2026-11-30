@@ -302,13 +302,16 @@ describe('합주판 (주 단위 캘린더)', () => {
         expect(screen.getByText('메모입니다')).toBeInTheDocument();
     });
 
-    it('팀 추가는 목록 밖 머리 줄에, 팀 아닌 일정은 줄무늬 (V-3 1차)', async () => {
+    it('팀 추가는 팀 목록 줄 오른쪽 끝에, 팀 아닌 일정은 줄무늬 (V-3 1차, 베타 의견 2026-11-30)', async () => {
         renderApp();
         const list = await screen.findByRole('group', { name: '팀 목록' });
         await within(list).findByRole('button', { name: '테스트밴드' });
 
-        // 이전: 목록 맨 끝이라 펼치거나 끝까지 밀어야 보였다
-        expect(list).not.toContainElement(screen.getByRole('button', { name: '팀 추가' }));
+        // V-3 1차: 목록 맨 끝(펼치거나 끝까지 밀어야 보임) → 머리 줄. 베타 의견: 혼자 한 줄을 차지해 → 목록 줄의 오른쪽 끝
+        // (밀어서 넘기는 칩들 밖이라 늘 보인다)
+        const add = within(list).getByRole('button', { name: '팀 추가' });
+        const scroller = within(list).getByRole('button', { name: '테스트밴드' }).parentElement!;
+        expect(scroller).not.toContainElement(add);
         expect(within(list).getByRole('button', { name: '보소' }).style.backgroundImage).toContain(
             'repeating-linear-gradient',
         );

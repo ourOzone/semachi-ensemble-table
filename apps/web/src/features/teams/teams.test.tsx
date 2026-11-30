@@ -543,9 +543,7 @@ describe('팀', () => {
                 'aria-checked',
                 'true',
             );
-            expect(
-                drawer.getByText(/팀이 12월 10일 목요일 이후에 자동으로 삭제돼서/),
-            ).toBeInTheDocument();
+            expect(drawer.getByText('팀이 12/10(목)에 삭제돼요.')).toBeInTheDocument();
         });
 
         it('팀에 삭제 날짜가 없으면(계속 유지) 팀 정보에 적지 않고, 계속 반복을 고를 수 있다', async () => {

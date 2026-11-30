@@ -571,8 +571,8 @@ describe('합주 잡기 Drawer: 스크롤·막대 끌기', () => {
     });
 });
 
-// 베타 의견 (2026-11-30): 달력은 합주판에서 볼 수 있는 기간(12주 뒤 토요일)까지만, 팀 삭제 날짜가 있으면 합주 날짜·반복 종료도
-// 그 날짜까지, 반복 종료 기본값은 팀 삭제 날짜. 오늘 11/20(금) → 합주판 마지막 날은 2027-02-13(토)
+// 베타 의견 (2026-11-30): 달력은 26주 뒤 주의 토요일까지만(합주판은 12주), 팀 삭제 날짜가 있으면 합주 날짜·반복 종료도
+// 그 날짜까지, 반복 종료 기본값은 팀 삭제 날짜. 오늘 11/20(금) → 달력 마지막 날은 2027-05-22(토)
 describe('합주 잡기 Drawer: 고를 수 있는 날짜', () => {
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ['Date'] });
@@ -597,17 +597,17 @@ describe('합주 잡기 Drawer: 고를 수 있는 날짜', () => {
         );
     }
 
-    it('달력은 합주판 마지막 날(12주 뒤 토요일)까지만, 그 뒤 달로는 넘어가지 않는다', async () => {
+    it('달력은 26주 뒤 주의 토요일까지만, 그 뒤 달로는 넘어가지 않는다', async () => {
         const user = userEvent.setup();
         renderApp();
         const drawer = await openFromEmptySlot(user, '11월 21일 토 12:00');
         await user.click(drawer.getByRole('button', { name: '11월 21일 토요일' }));
 
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 6; i++) {
             await user.click(drawer.getByRole('button', { name: '다음 달로 이동' }));
         }
-        expect(drawer.getByRole('button', { name: /2027년 2월 13일 토요일/ })).toBeEnabled();
-        expect(drawer.getByRole('button', { name: /2027년 2월 14일 일요일/ })).toBeDisabled();
+        expect(drawer.getByRole('button', { name: /2027년 5월 22일 토요일/ })).toBeEnabled();
+        expect(drawer.getByRole('button', { name: /2027년 5월 23일 일요일/ })).toBeDisabled();
         expect(drawer.getByRole('button', { name: '다음 달로 이동' })).toHaveAttribute(
             'aria-disabled',
             'true',
@@ -631,11 +631,11 @@ describe('합주 잡기 Drawer: 고를 수 있는 날짜', () => {
 
         // 반복 종료: 팀 삭제 날짜가 기본값, 안내는 달력 위 줄에
         const end = drawer.getByRole('button', { name: '11월 25일 수요일까지' });
-        expect(end).toHaveAccessibleDescription(/팀 삭제 날짜인 11월 25일 수요일까지만/);
+        expect(end).toHaveAccessibleDescription('이 날짜 이후에 자동으로 삭제돼요');
 
         // 합주 날짜 달력: 팀 삭제 날짜 다음 날부터는 고를 수 없다
         const date = drawer.getByRole('button', { name: '11월 21일 토요일' });
-        expect(date).toHaveAccessibleDescription(/팀이 11월 25일 수요일 이후에 자동으로 삭제돼서/);
+        expect(date).toHaveAccessibleDescription('팀이 11/25(수)에 삭제돼요.');
         await user.click(date);
         expect(drawer.getByRole('button', { name: /2026년 11월 25일 수요일/ })).toBeEnabled();
         expect(drawer.getByRole('button', { name: /2026년 11월 26일 목요일/ })).toBeDisabled();

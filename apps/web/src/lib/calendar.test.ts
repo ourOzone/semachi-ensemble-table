@@ -12,7 +12,7 @@ import {
     formatSlotRange,
     formatWeekRange,
     getBoardDays,
-    getBoardLastDate,
+    getPickerLastDate,
     getSundayWeekStart,
     toDaysSchedule,
     getEnsembleSchedule,
@@ -583,15 +583,15 @@ describe('합주판 보기 방식 (26차)', () => {
         expect(fmt(getSundayWeekStart(dayjs('2026-11-29T09:00'), 0))).toBe('2026-11-29 00:00');
     });
 
-    it('getBoardLastDate: 합주판 마지막 주(12주 뒤)의 토요일 (베타 의견 2026-11-30)', () => {
-        // 월 11/30 → 12주 뒤 주는 2/21(일) ~ 2/27(토)
-        expect(fmt(getBoardLastDate(dayjs('2026-11-30T15:00')))).toBe('2027-02-27 00:00');
+    it('getPickerLastDate: 달력은 26주 뒤 주의 토요일까지 (베타 의견 2026-11-30, 합주판은 12주)', () => {
+        // 월 11/30 → 26주 뒤 주는 5/30(일) ~ 6/5(토)
+        expect(fmt(getPickerLastDate(dayjs('2026-11-30T15:00')))).toBe('2027-06-05 00:00');
         // 그 주의 토·일도 같은 주 기준 (토요일엔 그날의 주, 일요일엔 새 주)
-        expect(fmt(getBoardLastDate(dayjs('2026-12-05T23:00')))).toBe('2027-02-27 00:00');
-        expect(fmt(getBoardLastDate(dayjs('2026-12-06T09:00')))).toBe('2027-03-06 00:00');
-        // 합주판의 마지막 열과 같은 날
-        const lastColumn = getBoardDays(wed, 12, 'weekday')[6]!.date;
-        expect(fmt(getBoardLastDate(wed))).toBe(fmt(lastColumn));
+        expect(fmt(getPickerLastDate(dayjs('2026-12-05T23:00')))).toBe('2027-06-05 00:00');
+        expect(fmt(getPickerLastDate(dayjs('2026-12-06T09:00')))).toBe('2027-06-12 00:00');
+        // 합주판 26주 뒤 열의 마지막 날과 같다 (합주판 자체는 12주까지만 넘겨 볼 수 있다)
+        const lastColumn = getBoardDays(wed, 26, 'weekday')[6]!.date;
+        expect(fmt(getPickerLastDate(wed))).toBe(fmt(lastColumn));
     });
 
     it('오늘부터 보기: 오늘 ~ 6일 뒤, 다음 주부터는 일~토', () => {

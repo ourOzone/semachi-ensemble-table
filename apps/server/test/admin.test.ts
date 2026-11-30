@@ -185,11 +185,8 @@ describe('요약 (GET /admin/overview)', () => {
     });
 });
 
-// 베타 의견 (2026-11-30): 방문자(브라우저 쿠키 하나)를 알아보기 쉽게 — 목록, 관리자가 붙인 이름, 방문 빼고 보기
-describe('방문자 목록·이름 (GET /admin/visitors, PUT /admin/visitors/:id/label)', () => {
-    const label = (cookie: string, vid: string, value: unknown) =>
-        api().put(`/admin/visitors/${vid}/label`).set('Cookie', cookie).send({ label: value });
-
+// 베타 의견 (2026-11-30): 방문자(브라우저 쿠키 하나)를 알아보기 쉽게 — 목록·찾기, 방문 빼고 보기
+describe('방문자 목록 (GET /admin/visitors)', () => {
     test('쿠키 하나가 한 줄: 마지막으로 본 때가 최근인 것부터, 기록 수·IP·PIN 틀림, before로 더 보기', async () => {
         vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-01T00:00:00Z') });
         await visit(A);
@@ -211,7 +208,6 @@ describe('방문자 목록·이름 (GET /admin/visitors, PUT /admin/visitors/:id
         expect(ours).toEqual([
             expect.objectContaining({
                 visitorId: A,
-                label: null,
                 firstSeen: '2026-11-01T00:00:00.000Z',
                 lastSeen: '2026-11-03T00:00:00.000Z',
                 count: 2,
@@ -228,41 +224,24 @@ describe('방문자 목록·이름 (GET /admin/visitors, PUT /admin/visitors/:id
         expect(next.body.visitors.map((v: { visitorId: string }) => v.visitorId)).toEqual([B]);
     });
 
-    test('이름을 붙이면 목록·기록·방문자·요약에 함께 오고, 이름으로 찾는다. 빈 글자면 지운다', async () => {
+    test('q로 찾기: 쿠키 값 앞부분(화면의 4글자)이나 IP 앞부분, IP로 찾아도 그 방문자의 기록 전체를 센다', async () => {
+        await visit(A);
         await visit(A);
         await visit(B);
         const cookie = await adminCookie();
-        expect((await label(cookie, A, '  홍길동 폰 ')).status).toBe(204);
+        const ids = async (query: string) =>
+            (await api().get(`/admin/visitors?${query}`).set('Cookie', cookie)).body.visitors
+                .map((v: { visitorId: string }) => v.visitorId)
+                .filter((id: string) => [A, B].includes(id));
 
-        const visitors = (await api().get('/admin/visitors').set('Cookie', cookie)).body.visitors;
-        expect(visitors.find((v: { visitorId: string }) => v.visitorId === A).label).toBe(
-            '홍길동 폰',
-        );
-        const found = await api().get('/admin/visitors?label=길동').set('Cookie', cookie);
-        expect(found.body.visitors.map((v: { visitorId: string }) => v.visitorId)).toEqual([A]);
-
-        const list = (await api().get(`/admin/activities?visitorId=${A}`).set('Cookie', cookie))
-            .body.activities;
-        expect(list[0]).toMatchObject({ visitorId: A, visitorLabel: '홍길동 폰' });
-        const detail = await api().get(`/admin/visitors/${B}`).set('Cookie', cookie);
-        expect(detail.body.label).toBeNull();
-        expect(detail.body.related).toContainEqual(
-            expect.objectContaining({ visitorId: A, label: '홍길동 폰' }),
-        );
-
-        expect((await label(cookie, A, '')).status).toBe(204);
-        const after = await api().get(`/admin/visitors/${A}`).set('Cookie', cookie);
-        expect(after.body.label).toBeNull();
-    });
-
-    test('잘못된 방문자 id·이름이면 400, 로그인하지 않았으면 401', async () => {
-        const cookie = await adminCookie();
-        expect((await label(cookie, 'not-a-uuid', 'x')).status).toBe(400);
-        expect((await label(cookie, A, 3)).status).toBe(400);
-        expect((await label(cookie, A, 'ㄱ'.repeat(31))).status).toBe(400);
-        expect((await api().put(`/admin/visitors/${A}/label`).send({ label: 'x' })).status).toBe(
-            401,
-        );
+        expect(await ids(`q=${A.slice(0, 4).toUpperCase()}`)).toEqual([A]);
+        expect(await ids('q=127.0')).toEqual([B, A]);
+        const found = await api()
+            .get(`/admin/visitors?q=${A.slice(0, 4)}`)
+            .set('Cookie', cookie);
+        expect(found.body.visitors[0]).toMatchObject({ visitorId: A, count: 2 });
+        // 정규식 특수 문자는 글자 그대로 (모두 맞추지 않는다)
+        expect(await ids('q=.*')).toEqual([]);
         expect((await api().get('/admin/visitors')).status).toBe(401);
     });
 

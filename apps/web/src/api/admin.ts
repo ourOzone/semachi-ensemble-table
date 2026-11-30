@@ -34,14 +34,11 @@ export const activitySchema = z.object({
     after: z.record(z.string(), z.unknown()).optional(),
     pin: z.string().optional(),
     result: z.string(),
-    /** 관리자가 이 방문자(브라우저)에 붙인 이름 (베타 의견 2026-11-30) */
-    visitorLabel: z.string().nullish(),
 });
 export type Activity = z.infer<typeof activitySchema>;
 
 const visitorSchema = z.object({
     visitorId: z.string(),
-    label: z.string().nullish(),
     firstSeen: z.string(),
     lastSeen: z.string(),
     count: z.number(),
@@ -56,7 +53,6 @@ const visitorSchema = z.object({
     related: z.array(
         z.object({
             visitorId: z.string().nullish(),
-            label: z.string().nullish(),
             lastSeen: z.string(),
             count: z.number(),
             sharedIps: z.array(z.string()),
@@ -72,7 +68,6 @@ const overviewSchema = z.object({
     pinFailures: z.array(
         z.object({
             visitorId: z.string().nullish(),
-            visitorLabel: z.string().nullish(),
             count: z.number(),
             blocked: z.number(),
             lastAt: z.string(),
@@ -87,7 +82,6 @@ export type Overview = z.infer<typeof overviewSchema>;
 /** 방문자 목록의 한 줄 = 브라우저 쿠키 하나 (베타 의견 2026-11-30, 서버 GET /admin/visitors) */
 const visitorRowSchema = z.object({
     visitorId: z.string(),
-    label: z.string().nullish(),
     firstSeen: z.string(),
     lastSeen: z.string(),
     count: z.number(),
@@ -138,16 +132,12 @@ export async function getActivities(filter: ActivityFilter) {
 export const getVisitor = async (visitorId: string) =>
     visitorSchema.parse(await get(`/admin/visitors/${encodeURIComponent(visitorId)}`));
 
-/** 방문자 목록 (마지막으로 본 때가 최근인 것부터). label: 붙인 이름으로 찾기, before: 더 보기 */
-export async function getVisitors(filter: { label?: string; before?: string; limit?: number }) {
+/** 방문자 목록 (마지막으로 본 때가 최근인 것부터). q: 쿠키 값·IP 앞부분으로 찾기, before: 더 보기 */
+export async function getVisitors(filter: { q?: string; before?: string; limit?: number }) {
     const params = Object.fromEntries(Object.entries(filter).filter(([, value]) => value));
     const data = await get<unknown>('/admin/visitors', params);
     return z.object({ visitors: z.array(visitorRowSchema) }).parse(data).visitors;
 }
-
-/** 방문자에 이름 붙이기 (빈 글자면 지운다) */
-export const setVisitorLabel = (visitorId: string, label: string) =>
-    put(`/admin/visitors/${encodeURIComponent(visitorId)}/label`, { label });
 
 export const getOverview = async () => overviewSchema.parse(await get('/admin/overview'));
 

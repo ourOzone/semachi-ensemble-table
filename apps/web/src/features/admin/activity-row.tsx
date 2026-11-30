@@ -67,7 +67,6 @@ const ActivityRow = ({ activity, onVisitor, hideVisitor }: ActivityRowProps) => 
                         <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-neutral-500">
                             <VisitorBadge
                                 visitorId={activity.visitorId}
-                                label={activity.visitorLabel}
                                 system={isSystemAction(activity.action)}
                                 onVisitor={onVisitor}
                             />

@@ -7,13 +7,13 @@ import { renderWithProviders } from '@/test/render';
 import { server } from '@/test/server';
 import AdminApp from './admin-app';
 import { actionLabel, changes, fields, formatDevice, isSystemAction, pinLabel } from './labels';
-import { visitorName } from './visitor-name';
+import { visitorCode, visitorColor } from './visitor-name';
 
 // 관리자 화면 (백엔드 개편 B-7): 마스터 PIN 로그인 → 요약·활동 기록·방문자·마스터 PIN 바꾸기
 const A = '0b8a5c7e-1f2d-4c3b-9a8e-7d6c5b4a3f21';
 const B = '1c9b6d8f-2e3a-4d4c-8b9f-8e7d6c5b4a32';
-/** 쿠키 값에서 만든 별명 (베타 의견 2026-11-30, 이전: 쿠키 값 앞 8자리) */
-const nameA = visitorName(A).nickname;
+/** 화면의 방문자 표시: 쿠키 값 앞 4글자 (베타 의견 2026-11-30, 이전: 앞 8자리) */
+const codeA = '0b8a';
 
 const activity = (over: Record<string, unknown> = {}) => ({
     _id: `a${Math.random()}`,
@@ -160,8 +160,8 @@ describe('관리자 화면', () => {
         expect(queries[queries.length - 1]).toContain('result=wrong-pin');
         expect(queries[queries.length - 1]).not.toContain('exclude');
 
-        // 둘째 줄 = 누가: 별명·기기·IP
-        expect(screen.getByText(nameA)).toBeInTheDocument();
+        // 둘째 줄 = 누가: 쿠키 4글자·기기·IP
+        expect(screen.getByText(codeA)).toBeInTheDocument();
         expect(screen.getByText('모바일 · iOS 18.1 · Safari 18')).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: '자세히' }));
         // 칸 이름은 한국어로 (이전: name)
@@ -170,8 +170,8 @@ describe('관리자 화면', () => {
         expect(screen.getByText('새 이름')).toBeInTheDocument();
         expect(screen.getByText(A)).toBeInTheDocument(); // 쿠키 값 원문
 
-        await user.click(screen.getByRole('button', { name: `방문자 ${nameA}의 기록` }));
-        const heading = await screen.findByRole('heading', { name: nameA });
+        await user.click(screen.getByRole('button', { name: `방문자 ${codeA}의 기록` }));
+        const heading = await screen.findByRole('heading', { name: `방문자 ${codeA}` });
         const detail = heading.closest('section')!;
         expect(within(detail).getByText('3건')).toBeInTheDocument();
         expect(
@@ -241,11 +241,10 @@ describe('labels', () => {
 });
 
 describe('방문자 알아보기 (베타 의견 2026-11-30)', () => {
-    it('별명·색은 쿠키 값마다 늘 같고, 쿠키가 다르면 대개 다르다', () => {
-        expect(visitorName(A)).toEqual(visitorName(A));
-        expect(visitorName(A).code).toBe('0b8a');
-        expect(visitorName(A).nickname).toMatch(/^\S+ \S+$/);
-        expect(visitorName(A)).not.toEqual(visitorName(B));
+    it('방문자 표시: 쿠키 값 앞 4글자, 같은 쿠키면 늘 같은 색', () => {
+        expect(visitorCode(A)).toBe(codeA);
+        expect(visitorColor(A)).toBe(visitorColor(A));
+        expect(visitorColor(A)).toMatch(/^#[0-9a-f]{6}$/);
     });
 
     it('자세히의 칸: 팀원·셋리스트는 칸마다, 시간·요일·반복·반복 종료는 읽는 말로', () => {
@@ -275,17 +274,16 @@ describe('방문자 알아보기 (베타 의견 2026-11-30)', () => {
         ]);
     });
 
-    it('방문자 탭: 브라우저 하나가 한 줄, 누르면 그 방문자에서 이름을 붙인다', async () => {
+    it('방문자 탭: 브라우저 하나가 한 줄, 쿠키 4글자·IP로 찾고, 누르면 그 방문자', async () => {
         mockAdmin({ loggedIn: true });
-        let labelBody: unknown;
-        let label: string | null = null;
+        const searches: (string | null)[] = [];
         server.use(
-            http.get(`${url}/admin/visitors`, () =>
-                HttpResponse.json({
+            http.get(`${url}/admin/visitors`, ({ request }) => {
+                searches.push(new URL(request.url).searchParams.get('q'));
+                return HttpResponse.json({
                     visitors: [
                         {
                             visitorId: A,
-                            label,
                             firstSeen: '2026-11-01T00:00:00.000Z',
                             lastSeen: '2026-11-27T05:03:22.000Z',
                             count: 3,
@@ -295,12 +293,11 @@ describe('방문자 알아보기 (베타 의견 2026-11-30)', () => {
                             pinFailures: 2,
                         },
                     ],
-                }),
-            ),
+                });
+            }),
             http.get(`${url}/admin/visitors/:id`, ({ params }) =>
                 HttpResponse.json({
                     visitorId: params.id,
-                    label,
                     firstSeen: '2026-11-01T00:00:00.000Z',
                     lastSeen: '2026-11-27T05:03:22.000Z',
                     count: 3,
@@ -310,28 +307,22 @@ describe('방문자 알아보기 (베타 의견 2026-11-30)', () => {
                     activities: [activity()],
                 }),
             ),
-            http.put(`${url}/admin/visitors/:id/label`, async ({ request }) => {
-                labelBody = await request.json();
-                label = (labelBody as { label: string }).label;
-                return new HttpResponse(null, { status: 204 });
-            }),
         );
         const user = userEvent.setup();
         renderWithProviders(<AdminApp />);
 
         await user.click(await screen.findByRole('tab', { name: '방문자' }));
-        expect(await screen.findByText(nameA)).toBeInTheDocument();
+        expect(await screen.findByText(codeA)).toBeInTheDocument();
         expect(screen.getByText('203.0.113.7 외 IP 1개')).toBeInTheDocument();
         expect(screen.getByText('PIN 틀림 2번')).toBeInTheDocument();
+        // 안내 문구·이름 붙이기는 없다 (베타 의견: 필요 없음)
+        expect(screen.queryByText(/방문자 하나 = 브라우저 하나/)).not.toBeInTheDocument();
 
-        await user.click(screen.getByRole('button', { name: `방문자 ${nameA}의 기록` }));
-        await screen.findByRole('heading', { name: nameA });
-        await user.type(screen.getByLabelText('이 방문자 이름'), '홍길동 폰');
-        await user.click(screen.getByRole('button', { name: '저장' }));
+        await user.type(screen.getByLabelText('방문자 찾기'), '0b8a');
+        await waitFor(() => expect(searches[searches.length - 1]).toBe('0b8a'));
 
-        expect(await screen.findByText('이름을 붙였어요.')).toBeInTheDocument();
-        expect(labelBody).toEqual({ label: '홍길동 폰' });
-        // 다시 불러오면 제목이 붙인 이름으로
-        expect(await screen.findByRole('heading', { name: '홍길동 폰' })).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: `방문자 ${codeA}의 기록` }));
+        expect(await screen.findByRole('heading', { name: `방문자 ${codeA}` })).toBeInTheDocument();
+        expect(screen.queryByLabelText('이 방문자 이름')).not.toBeInTheDocument();
     });
 });

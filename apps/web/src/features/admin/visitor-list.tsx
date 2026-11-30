@@ -1,35 +1,25 @@
 import { useState } from 'react';
-import { Info } from 'lucide-react';
 import { useVisitors } from '@/queries/admin';
 import { Loading } from './activity-list';
 import { formatAgo, formatDevice } from './labels';
 import VisitorBadge from './visitor-badge';
 
 // 방문자 목록 (관리자 화면, 베타 의견 2026-11-30): 브라우저(쿠키) 하나가 한 줄, 마지막으로 본 때가 최근인 것부터 50명씩.
-// 이름을 붙인 방문자는 이름으로 찾는다. 누르면 그 방문자의 기록·이름 붙이기·같은 IP나 기기의 다른 방문자
+// 쿠키 값(화면의 4글자)이나 IP 앞부분으로 찾는다. 누르면 그 방문자의 기록·같은 IP나 기기의 다른 방문자
 const VisitorList = ({ onVisitor }: { onVisitor: (visitorId: string) => void }) => {
-    const [label, setLabel] = useState('');
-    const query = useVisitors(label.trim());
+    const [search, setSearch] = useState('');
+    const query = useVisitors(search.trim());
     const visitors = query.data?.pages.flat() ?? [];
 
     return (
         <section className="ui w-full rounded-card bg-surface p-4 shadow-card md:p-6">
             <h2 className="sr-only">방문자</h2>
-            <p className="flex items-start gap-1.5 rounded-xl bg-neutral-50 px-3 py-2.5 text-[13px] leading-relaxed break-keep text-neutral-600">
-                <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                <span>
-                    방문자 하나 = 브라우저 하나예요. 처음 열 때 받은 쿠키가 1년 동안 그대로라,
-                    와이파이·데이터가 바뀌어 IP가 달라져도 같은 방문자로 이어져요. 같은 사람도
-                    휴대폰·PC·카카오톡 안 브라우저·시크릿 창은 서로 다른 방문자예요. 누구인지 알게
-                    되면 눌러서 이름을 붙여 두세요.
-                </span>
-            </p>
             <input
-                aria-label="이름으로 찾기"
-                placeholder="붙인 이름으로 찾기"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                className="mt-3 h-10 w-full max-w-60 rounded-xl border border-neutral-200 bg-surface px-3 text-[14px] text-ink"
+                aria-label="방문자 찾기"
+                placeholder="쿠키 4글자 또는 IP로 찾기"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-10 w-full max-w-60 rounded-xl border border-neutral-200 bg-surface px-3 text-[14px] text-ink"
             />
             {query.isPending ? (
                 <Loading />
@@ -45,7 +35,6 @@ const VisitorList = ({ onVisitor }: { onVisitor: (visitorId: string) => void }) 
                             <div className="min-w-0 flex-1">
                                 <VisitorBadge
                                     visitorId={row.visitorId}
-                                    label={row.label}
                                     onVisitor={onVisitor}
                                     className="text-[15px]"
                                 />

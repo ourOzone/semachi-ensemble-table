@@ -9,7 +9,6 @@ import {
     getOverview,
     getVisitor,
     getVisitors,
-    setVisitorLabel,
     type ActivityFilter,
 } from '@/api/admin';
 
@@ -50,23 +49,13 @@ export function useActivities(filter: Omit<ActivityFilter, 'before' | 'limit'>) 
 }
 
 /** 방문자 목록 (마지막으로 본 때가 최근인 것부터 50명씩, "더 보기"는 마지막 줄의 그 시각 이전) */
-export function useVisitors(label: string) {
+export function useVisitors(q: string) {
     return useInfiniteQuery({
-        queryKey: [...ADMIN, 'visitors', label],
-        queryFn: ({ pageParam }) => getVisitors({ label, before: pageParam, limit: PAGE }),
+        queryKey: [...ADMIN, 'visitors', q],
+        queryFn: ({ pageParam }) => getVisitors({ q, before: pageParam, limit: PAGE }),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (last) =>
             last.length === PAGE ? last[last.length - 1]?.lastSeen : undefined,
-    });
-}
-
-/** 방문자 이름 붙이기: 이름은 모든 관리자 화면에 보이므로 관리자 조회를 모두 새로 */
-export function useSetVisitorLabel() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: ({ visitorId, label }: { visitorId: string; label: string }) =>
-            setVisitorLabel(visitorId, label),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ADMIN }),
     });
 }
 

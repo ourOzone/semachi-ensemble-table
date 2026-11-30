@@ -31,11 +31,7 @@ const Overview = ({ onVisitor }: { onVisitor: (visitorId: string) => void }) => 
                                 key={row.visitorId ?? 'none'}
                                 className="flex flex-wrap items-center gap-x-2"
                             >
-                                <VisitorBadge
-                                    visitorId={row.visitorId}
-                                    label={row.visitorLabel}
-                                    onVisitor={onVisitor}
-                                />
+                                <VisitorBadge visitorId={row.visitorId} onVisitor={onVisitor} />
                                 <span className="font-bold text-red-600">{row.count}번 틀림</span>
                                 {row.blocked > 0 && (
                                     <span className="text-red-600">(막힘 {row.blocked}번)</span>

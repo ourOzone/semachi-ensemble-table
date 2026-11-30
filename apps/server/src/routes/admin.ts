@@ -1,7 +1,10 @@
 // 관리자 API (B-6·B-7). 관리자 화면(웹 /admin)이 부른다. 마스터 PIN으로 로그인한다 (사용자 결정)
 // - POST /admin/login { pin } → 맞으면 관리자 쿠키 (lib/admin-session, 12시간). 틀린 횟수는 "마스터"로 센다
 // - GET /admin/session → { admin } (화면이 로그인 상태를 묻는다), POST /admin/logout
-// - 로그인해야 하는 것: 활동 기록 찾기, 방문자 한 명의 기록과 같은 IP·기기의 다른 방문자, 요약, 마스터 PIN 바꾸기
+// - 로그인해야 하는 것: 활동 기록 찾기, 방문자 목록, 방문자 한 명의 기록과 같은 IP·기기의 다른 방문자, 방문자 이름 붙이기,
+//   요약, 마스터 PIN 바꾸기
+// - 방문자 = 브라우저 쿠키(semachi_vid, 1년) 하나. IP는 와이파이·데이터에 따라 바뀌지만 쿠키는 그 브라우저에서 그대로라
+//   같은 사람을 이어 보는 기준이다. 관리자가 붙인 이름(visitor_labels)을 기록마다 visitorLabel로 함께 보낸다 (베타 의견 2026-11-30)
 // 활동 기록에는 IP·기기 같은 사람을 짐작할 수 있는 정보가 있어 관리자만 본다
 import express, { type RequestHandler } from 'express';
 import type { RecordActivity } from '../lib/activity.ts';
@@ -11,12 +14,30 @@ import { MASTER_PIN_FORMAT, type PinAuth } from '../lib/pin-auth.ts';
 import type { PinCheck } from '../lib/pin-check.ts';
 import { pinTarget, type PinGuard } from '../lib/pin-guard.ts';
 import { sendInvalid } from '../lib/validate.ts';
+import { VISITOR_ID_RE } from '../middleware/visitor.ts';
 import { Activity } from '../models/activity.ts';
+import { labelsOf, VISITOR_LABEL_MAX, VisitorLabel } from '../models/visitor-label.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 /** 쿼리의 문자열 값만 (배열·객체로 오면 무시) */
 const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : undefined);
+
+/** 쿼리의 limit (기본·최대) */
+const limitOf = (value: unknown, fallback: number, max: number) =>
+    Math.min(Math.max(Number(text(value) ?? fallback) || fallback, 1), max);
+
+/** 정규식 특수 문자를 글자 그대로 */
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** 방문자 id가 있는 것들에 관리자가 붙인 이름(visitorLabel)을 더한다 */
+async function withLabels<T extends { visitorId?: string | null }>(rows: T[]) {
+    const labels = await labelsOf(rows.map((row) => row.visitorId));
+    return rows.map((row) => ({
+        ...row,
+        visitorLabel: (row.visitorId && labels[row.visitorId]) || null,
+    }));
+}
 
 export function adminRouter({
     pins,
@@ -65,7 +86,8 @@ export function adminRouter({
         res.json({ admin: false });
     });
 
-    // 활동 기록 찾기 (최근 것부터). 거르기: 방문자 id·IP·동작(앞부분 일치, 예: "team")·대상 id·결과·PIN 종류·서버
+    // 활동 기록 찾기 (최근 것부터). 거르기: 방문자 id·IP·동작(앞부분 일치, 예: "team")·대상 id·결과·PIN 종류·서버,
+    // exclude=visit: 그 동작 빼고 (방문은 기록이 가장 많아 다른 일을 가린다, 베타 의견 2026-11-30)
     // before(시각)보다 이전 것만 → 더 보기. limit 최대 200
     router.get('/admin/activities', requireAdmin, async (req, res) => {
         const q = req.query;
@@ -82,19 +104,106 @@ export function adminRouter({
             if (value) filter[field] = value;
         }
         const action = text(q.action);
-        if (action) filter.action = { $regex: `^${action.replace(/[^a-z.-]/gi, '')}` };
+        const exclude = text(q.exclude);
+        if (action || exclude) {
+            filter.action = {
+                ...(action && { $regex: `^${action.replace(/[^a-z.-]/gi, '')}` }),
+                ...(exclude && { $ne: exclude }),
+            };
+        }
         const before = text(q.before);
         if (before && !Number.isNaN(Date.parse(before))) filter.at = { $lt: new Date(before) };
-        const limit = Math.min(Math.max(Number(text(q.limit) ?? 100) || 100, 1), 200);
+        const limit = limitOf(q.limit, 100, 200);
 
         const activities = await Activity.find(filter).sort({ at: -1 }).limit(limit).lean();
-        res.json({ activities });
+        res.json({ activities: await withLabels(activities) });
+    });
+
+    // 방문자 목록 (마지막으로 본 때가 최근인 것부터, 베타 의견 2026-11-30): 브라우저 쿠키 하나가 한 줄.
+    // 처음·마지막으로 본 때, 기록 수, 마지막 IP와 쓴 IP 수, 마지막 기기, PIN 틀림·막힘 수, 관리자가 붙인 이름.
+    // label=…: 붙인 이름에 그 글자가 들어간 방문자만. before(마지막으로 본 때)보다 이전 것만 → 더 보기. limit 최대 100
+    // 활동 기록 전체(1년)를 방문자별로 묶는다: 동아리 규모(1년 수만 건)에서는 충분히 빠르다
+    router.get('/admin/visitors', requireAdmin, async (req, res) => {
+        const q = req.query;
+        const limit = limitOf(q.limit, 50, 100);
+        const match: Record<string, unknown> = { visitorId: { $ne: null } };
+        const label = text(q.label)?.trim();
+        if (label) {
+            const ids = (
+                await VisitorLabel.find({
+                    label: { $regex: escapeRegex(label), $options: 'i' },
+                }).lean()
+            ).map((row) => row._id);
+            match.visitorId = { $in: ids };
+        }
+        const before = text(q.before);
+        const rows = await Activity.aggregate<{
+            _id: string;
+            firstSeen: Date;
+            lastSeen: Date;
+            count: number;
+            lastIp: string | null;
+            ips: (string | null)[];
+            device: unknown;
+            pinFailures: number;
+        }>([
+            { $match: match },
+            { $sort: { at: -1 } },
+            {
+                $group: {
+                    _id: '$visitorId',
+                    firstSeen: { $min: '$at' },
+                    lastSeen: { $first: '$at' },
+                    count: { $sum: 1 },
+                    lastIp: { $first: '$ip' },
+                    ips: { $addToSet: '$ip' },
+                    device: { $first: '$device' },
+                    pinFailures: {
+                        $sum: { $cond: [{ $in: ['$result', ['wrong-pin', 'blocked']] }, 1, 0] },
+                    },
+                },
+            },
+            ...(before && !Number.isNaN(Date.parse(before))
+                ? [{ $match: { lastSeen: { $lt: new Date(before) } } }]
+                : []),
+            { $sort: { lastSeen: -1, _id: 1 } },
+            { $limit: limit },
+        ]);
+        const labels = await labelsOf(rows.map((row) => row._id));
+        res.json({
+            visitors: rows.map(({ _id, ips, ...rest }) => ({
+                visitorId: _id,
+                label: labels[_id] ?? null,
+                ...rest,
+                ipCount: ips.filter(Boolean).length,
+            })),
+        });
+    });
+
+    // 방문자에 이름 붙이기 { label } (빈 글자면 지운다) → 204. 이름은 관리자 화면에서만 보인다
+    router.put('/admin/visitors/:id/label', requireAdmin, async (req, res) => {
+        const visitorId = String(req.params.id);
+        if (!VISITOR_ID_RE.test(visitorId)) return sendInvalid(res, 'id', '방문자 id가 아니다');
+        const { label } = req.body;
+        if (typeof label !== 'string') return sendInvalid(res, 'label', '글자가 아니다');
+        const trimmed = label.trim();
+        if (trimmed.length > VISITOR_LABEL_MAX) {
+            return sendInvalid(res, 'label', `${VISITOR_LABEL_MAX}자보다 길다`);
+        }
+        if (trimmed === '') await VisitorLabel.deleteOne({ _id: visitorId });
+        else
+            await VisitorLabel.updateOne(
+                { _id: visitorId },
+                { $set: { label: trimmed } },
+                { upsert: true },
+            );
+        res.status(204).end();
     });
 
     // 방문자 한 명: 처음·마지막으로 본 때, 쓴 IP·기기, 그 기록(최근 200건),
     // 같은 IP나 같은 기기(User-Agent)를 쓴 다른 방문자 id (쿠키를 지운 같은 사람일 수 있다)
     router.get('/admin/visitors/:id', requireAdmin, async (req, res) => {
-        const visitorId = req.params.id;
+        const visitorId = String(req.params.id);
         const [summary] = await Activity.aggregate<{
             firstSeen: Date;
             lastSeen: Date;
@@ -150,8 +259,10 @@ export function adminRouter({
         ]);
         const activities = await Activity.find({ visitorId }).sort({ at: -1 }).limit(200).lean();
 
+        const labels = await labelsOf([visitorId, ...related.map(({ _id }) => _id as string)]);
         res.json({
             visitorId,
+            label: labels[visitorId] ?? null,
             firstSeen: summary.firstSeen,
             lastSeen: summary.lastSeen,
             count: summary.count,
@@ -163,12 +274,13 @@ export function adminRouter({
             })),
             related: related.map(({ _id, lastSeen, count, sharedIps, sameDevice }) => ({
                 visitorId: _id,
+                label: (_id && labels[_id as string]) || null,
                 lastSeen,
                 count,
                 sharedIps: (sharedIps as (string | null)[]).filter(Boolean),
                 sameDevice,
             })),
-            activities,
+            activities: await withLabels(activities),
         });
     });
 
@@ -203,8 +315,13 @@ export function adminRouter({
             .lean();
         res.json({
             visitors24h,
-            pinFailures: pinFailures.map(({ _id, ...rest }) => ({ visitorId: _id, ...rest })),
-            masterUses,
+            pinFailures: await withLabels(
+                pinFailures.map(({ _id, ...rest }) => ({
+                    visitorId: _id as string | null,
+                    ...rest,
+                })),
+            ),
+            masterUses: await withLabels(masterUses),
             masterPinSource: await pins.masterSource(),
         });
     });

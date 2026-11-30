@@ -184,3 +184,101 @@ describe('요약 (GET /admin/overview)', () => {
         expect((await activities()).length).toBeGreaterThan(0);
     });
 });
+
+// 베타 의견 (2026-11-30): 방문자(브라우저 쿠키 하나)를 알아보기 쉽게 — 목록, 관리자가 붙인 이름, 방문 빼고 보기
+describe('방문자 목록·이름 (GET /admin/visitors, PUT /admin/visitors/:id/label)', () => {
+    const label = (cookie: string, vid: string, value: unknown) =>
+        api().put(`/admin/visitors/${vid}/label`).set('Cookie', cookie).send({ label: value });
+
+    test('쿠키 하나가 한 줄: 마지막으로 본 때가 최근인 것부터, 기록 수·IP·PIN 틀림, before로 더 보기', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-01T00:00:00Z') });
+        await visit(A);
+        vi.setSystemTime(new Date('2026-11-02T00:00:00Z'));
+        await visit(B);
+        const teamId = await insert('teams', teamDoc({ pin: '1234' }));
+        vi.setSystemTime(new Date('2026-11-03T00:00:00Z'));
+        await api()
+            .post(`/teams/${teamId}/check-pin`)
+            .set('Cookie', `semachi_vid=${A}`)
+            .send({ pin: '0000' });
+        vi.useRealTimers();
+        const cookie = await adminCookie();
+
+        const res = await api().get('/admin/visitors').set('Cookie', cookie);
+        const ours = res.body.visitors.filter((v: { visitorId: string }) =>
+            [A, B].includes(v.visitorId),
+        );
+        expect(ours).toEqual([
+            expect.objectContaining({
+                visitorId: A,
+                label: null,
+                firstSeen: '2026-11-01T00:00:00.000Z',
+                lastSeen: '2026-11-03T00:00:00.000Z',
+                count: 2,
+                lastIp: '127.0.0.1',
+                ipCount: 1,
+                pinFailures: 1,
+            }),
+            expect.objectContaining({ visitorId: B, count: 1, pinFailures: 0 }),
+        ]);
+
+        const next = await api()
+            .get('/admin/visitors?before=2026-11-03T00:00:00.000Z')
+            .set('Cookie', cookie);
+        expect(next.body.visitors.map((v: { visitorId: string }) => v.visitorId)).toEqual([B]);
+    });
+
+    test('이름을 붙이면 목록·기록·방문자·요약에 함께 오고, 이름으로 찾는다. 빈 글자면 지운다', async () => {
+        await visit(A);
+        await visit(B);
+        const cookie = await adminCookie();
+        expect((await label(cookie, A, '  홍길동 폰 ')).status).toBe(204);
+
+        const visitors = (await api().get('/admin/visitors').set('Cookie', cookie)).body.visitors;
+        expect(visitors.find((v: { visitorId: string }) => v.visitorId === A).label).toBe(
+            '홍길동 폰',
+        );
+        const found = await api().get('/admin/visitors?label=길동').set('Cookie', cookie);
+        expect(found.body.visitors.map((v: { visitorId: string }) => v.visitorId)).toEqual([A]);
+
+        const list = (await api().get(`/admin/activities?visitorId=${A}`).set('Cookie', cookie))
+            .body.activities;
+        expect(list[0]).toMatchObject({ visitorId: A, visitorLabel: '홍길동 폰' });
+        const detail = await api().get(`/admin/visitors/${B}`).set('Cookie', cookie);
+        expect(detail.body.label).toBeNull();
+        expect(detail.body.related).toContainEqual(
+            expect.objectContaining({ visitorId: A, label: '홍길동 폰' }),
+        );
+
+        expect((await label(cookie, A, '')).status).toBe(204);
+        const after = await api().get(`/admin/visitors/${A}`).set('Cookie', cookie);
+        expect(after.body.label).toBeNull();
+    });
+
+    test('잘못된 방문자 id·이름이면 400, 로그인하지 않았으면 401', async () => {
+        const cookie = await adminCookie();
+        expect((await label(cookie, 'not-a-uuid', 'x')).status).toBe(400);
+        expect((await label(cookie, A, 3)).status).toBe(400);
+        expect((await label(cookie, A, 'ㄱ'.repeat(31))).status).toBe(400);
+        expect((await api().put(`/admin/visitors/${A}/label`).send({ label: 'x' })).status).toBe(
+            401,
+        );
+        expect((await api().get('/admin/visitors')).status).toBe(401);
+    });
+
+    test('활동 기록에서 exclude=visit이면 방문을 뺀다 (동작 거르기와 함께도)', async () => {
+        await visit(A);
+        const teamId = await insert('teams', teamDoc({ pin: '1234' }));
+        await api()
+            .post(`/teams/${teamId}/check-pin`)
+            .set('Cookie', `semachi_vid=${A}`)
+            .send({ pin: '1234' });
+        const cookie = await adminCookie();
+        const actions = async (query: string) =>
+            (
+                await api().get(`/admin/activities?${query}`).set('Cookie', cookie)
+            ).body.activities.map((a: { action: string }) => a.action);
+        expect(await actions('exclude=visit')).toEqual(['admin.login', 'pin.check']);
+        expect(await actions('exclude=visit&action=pin')).toEqual(['pin.check']);
+    });
+});

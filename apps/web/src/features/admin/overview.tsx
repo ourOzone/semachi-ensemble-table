@@ -1,7 +1,8 @@
 import { useOverview } from '@/queries/admin';
-import ActivityRow from './activity-row';
+import { ActivityGroups } from './activity-row';
 import { Loading } from './activity-list';
-import { formatTime, shortId } from './labels';
+import { formatTime } from './labels';
+import VisitorBadge from './visitor-badge';
 
 // 요약 (관리자 화면, 백엔드 개편 B-7): 24시간 방문자, 최근 7일 PIN을 많이 틀린 방문자, 최근 마스터 PIN 사용
 const Overview = ({ onVisitor }: { onVisitor: (visitorId: string) => void }) => {
@@ -30,17 +31,11 @@ const Overview = ({ onVisitor }: { onVisitor: (visitorId: string) => void }) => 
                                 key={row.visitorId ?? 'none'}
                                 className="flex flex-wrap items-center gap-x-2"
                             >
-                                {row.visitorId ? (
-                                    <button
-                                        type="button"
-                                        className="font-mono text-link underline-offset-2 hover:underline"
-                                        onClick={() => onVisitor(row.visitorId!)}
-                                    >
-                                        {shortId(row.visitorId)}
-                                    </button>
-                                ) : (
-                                    <span className="font-mono">없음</span>
-                                )}
+                                <VisitorBadge
+                                    visitorId={row.visitorId}
+                                    label={row.visitorLabel}
+                                    onVisitor={onVisitor}
+                                />
                                 <span className="font-bold text-red-600">{row.count}번 틀림</span>
                                 {row.blocked > 0 && (
                                     <span className="text-red-600">(막힘 {row.blocked}번)</span>
@@ -60,15 +55,7 @@ const Overview = ({ onVisitor }: { onVisitor: (visitorId: string) => void }) => 
                 {data.masterUses.length === 0 ? (
                     <p className="mt-2 text-[14px] text-neutral-500">없어요</p>
                 ) : (
-                    <ul className="mt-1">
-                        {data.masterUses.map((activity) => (
-                            <ActivityRow
-                                key={activity._id}
-                                activity={activity}
-                                onVisitor={onVisitor}
-                            />
-                        ))}
-                    </ul>
+                    <ActivityGroups activities={data.masterUses} onVisitor={onVisitor} />
                 )}
             </section>
         </div>

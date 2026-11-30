@@ -1,15 +1,20 @@
 import { useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useActivities } from '@/queries/admin';
-import ActivityRow from './activity-row';
+import { ActivityGroups } from './activity-row';
 import { ACTION_FILTERS, RESULT_FILTERS } from './labels';
 
 // 활동 기록 찾기 (관리자 화면, 백엔드 개편 B-7): 동작·결과·IP로 거르고 50건씩 "더 보기"
+// 베타 의견 (2026-11-30): 날짜마다 묶음, 기본은 방문 빼고 (방문은 방문자 탭), 누가 = 방문자 이름
 const ActivityList = ({ onVisitor }: { onVisitor: (visitorId: string) => void }) => {
-    const [action, setAction] = useState('');
+    const [action, setAction] = useState('-visit');
     const [result, setResult] = useState('');
     const [ip, setIp] = useState('');
-    const query = useActivities({ action, result, ip: ip.trim() });
+    const query = useActivities(
+        action === '-visit'
+            ? { exclude: 'visit', result, ip: ip.trim() }
+            : { action, result, ip: ip.trim() },
+    );
     const activities = query.data?.pages.flat() ?? [];
 
     return (
@@ -31,11 +36,7 @@ const ActivityList = ({ onVisitor }: { onVisitor: (visitorId: string) => void })
             ) : activities.length === 0 ? (
                 <p className="py-10 text-center text-[14px] text-neutral-500">기록이 없어요</p>
             ) : (
-                <ul className="mt-3">
-                    {activities.map((activity) => (
-                        <ActivityRow key={activity._id} activity={activity} onVisitor={onVisitor} />
-                    ))}
-                </ul>
+                <ActivityGroups activities={activities} onVisitor={onVisitor} />
             )}
             {query.hasNextPage && (
                 <button
@@ -44,8 +45,13 @@ const ActivityList = ({ onVisitor }: { onVisitor: (visitorId: string) => void })
                     className="mt-3 h-11 w-full rounded-xl bg-neutral-100 text-[14px] font-bold text-neutral-700 hover:bg-neutral-200"
                     onClick={() => void query.fetchNextPage()}
                 >
-                    {query.isFetchingNextPage ? '불러오는 중…' : '더 보기'}
+                    {query.isFetchingNextPage ? '불러오는 중…' : '더 보기 (50건씩)'}
                 </button>
+            )}
+            {activities.length > 0 && !query.hasNextPage && (
+                <p className="mt-3 text-center text-[13px] text-neutral-400">
+                    끝이에요. 기록은 1년 동안 남아요
+                </p>
             )}
         </section>
     );

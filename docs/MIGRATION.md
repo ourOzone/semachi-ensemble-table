@@ -9,7 +9,7 @@
 | 1. CRA → Vite | ✅ 완료 (잔여물 처리 완료) |
 | 2. JS → TS 100% 전환 | ✅ 완료 (2026-11-20, `src`의 JS 0개, 계획: `docs/archive/TS_MIGRATION_PLAN.md`) |
 | 3. 내부 로직 개선 | ✅ 완료 (2026-11-23, 계획: `docs/archive/LOGIC_IMPROVEMENT_PLAN.md`. 3-6은 폐기하고 알림 기능 삭제) |
-| 백엔드 개편 | 📝 계획 수립 (2026-11-27, 브랜치 `api3.0`, 계획: `docs/BACKEND_PLAN.md`). B-1 ✅ · B-2 ✅ · B-3 ✅ · B-4 ✅ · B-5 ✅ · B-6 ✅ · B-7 ✅ · B-8 ✅ · B-9 ✅ · B-10 ✅ · B-11 ✅, 다음은 B-12 서버 조사 (`docs/DEPLOY_RUNBOOK.md`) |
+| 백엔드 개편 | 🚧 베타 테스트 중 (2026-11-27~, `api3.0` → B-8부터 `dev`, 계획: `docs/BACKEND_PLAN.md`). B-1 ~ B-12 ✅ · **B-13 베타 배포 ✅, 테스터 의견 반영 중** (`https://test.158-180-85-102.sslip.io/`), 다음은 B-14 운영 전환 (`docs/DEPLOY_RUNBOOK.md`) |
 | View 개편 | ✅ **완료 (2026-11-26, V-0 ~ V-7)**: V-0·V-1 ✅, **V-2 합주표 ✅ (2026-11-25, 1~32차 + 마무리)**, **V-3 팀 ✅ (2026-11-26, 1~17차 + 마무리)**, V-4 날적이 ✅, V-5 공지 ✅, **V-6 일괄 정리 ✅**, **V-7 마무리 ✅ (2026-11-26)** (브랜치 `ui3.0`, 계획: `docs/archive/VIEW_REDESIGN_PLAN.md`) |
 
 ## 작업 로그
@@ -1530,6 +1530,21 @@ ID마다 커밋을 나눴다. 각 커밋에서 해당 테스트 기대값을 함
   - smoke: www 넘기기, 웹을 멈추면 점검 안내
 - B-13 진행: GitHub 설정(저장소 주인이 입력), nginx → Caddy 교체 ✅ (인증서 셋 발급). `dev` 첫 푸시의 CI에서 서버 테스트 실패 (같은 커밋이 api3.0에서는 통과, 로그에 출력이 없었음) → 느린 CI의 메모리 MongoDB 문제를 근본적으로: **전체에서 한 번만 켜고**(`test/global-setup.ts`, vitest provide/inject) 파일마다 새 이름의 DB (`test/setup.ts`). 서버 테스트 1분+ → 약 9초. 루트 `test:run`에 `--stream`(패키지 하나씩이어도 출력이 보이게)
 
+### 2026-11-30 — B-13 베타 의견 (1차): 날짜 고르기·팀 목록 머리
+
+- 이후 작업은 `dev`에서 직접 (사용자 결정, 혼자 작업). 베타 실제 주소는 `https://test.158-180-85-102.sslip.io/` (`CLAUDE.md`·현황 표 갱신)
+- 지금 → 바꾼 후
+  - 날짜 고르기의 안내("이 날짜 이후에 자동으로 삭제돼요" 등): 달력 아래 → 날짜 줄(달력을 펼치는 버튼) 안 둘째 줄. 6주짜리 달은 달력이 한 줄 길어 안내가 스크롤 밖으로 밀렸다. 팀 자동 삭제·합주 날짜·반복 종료 모두 (`components/sheet/form-parts`의 `DateToggle` `hint`, 버튼 이름은 날짜만·안내는 설명)
+  - 메인 화면 팀 목록 머리: "팀" 제목 + 팀 추가 → 팀 추가 버튼만 (오른쪽)
+  - 달력으로 고를 수 있는 날: 오늘부터 끝없이 → 합주판에서 볼 수 있는 마지막 날(12주 뒤 주의 토요일, 예: 11/30이면 2027-02-27)까지, 그 뒤 달로 넘어가지 않음. 팀 자동 삭제·합주 날짜·반복 종료 모두 (`lib/calendar`의 `getBoardLastDate`, `DatePicker`가 늘 적용)
+  - 팀 삭제 날짜가 있는 팀의 합주 날짜(반복이면 시작 날짜): 팀 삭제 날짜 뒤로도 고를 수 있음 → 그날까지만 (날짜 줄에 안내). 합주판에서 그 뒤 칸을 눌러 열었으면 "날짜를 다시 골라 주세요"로 막힘. 반복 종료는 이전에도 그날까지였다
+  - 그 팀의 반복 종료: 비어 있어 직접 고름 → 팀 삭제 날짜가 기본값 (합주판 기간 밖의 옛 팀이면 기본값 없음)
+- 확인: 날적이 자동 삭제는 개발 코드에 없다 (서버 모델·라우트·정리 작업 모두, 웹도 날짜로 거르지 않음). 지금 운영의 옛 서버(`smch3/cookie_back.js`)는 저장소 밖이라 확인하지 못함
+- 날적이 해마다 정리·아카이브: 제안만 (코드 수정 없음, 사용자 판단 대기)
+- 테스트: 합주판 마지막 날 1개(`lib/calendar.test.ts`), 고를 수 있는 날짜 3개(`add-ensemble-drawer.test.tsx`: 2/13까지·다음 달 막힘, 팀 삭제 날짜까지·반복 종료 기본값·저장 본문, 그 뒤 칸이면 다시 고르기). 안내 문구로 찾던 테스트는 설명(`toHaveAccessibleDescription`)으로
+
+**검증:** `pnpm typecheck` ✅ / `pnpm --filter @semachi/web test:run` ✅ 240/240 / `pnpm lint` → 에러 0·경고 0 / `pnpm format:check` ✅ / 웹 빌드 ✅
+
 ## 남은 일
 
 > 발견된 문제 전체(백엔드·버그·구조·View·환경)는 `docs/ISSUES.md`에 ID별로 정리했다. 아래 표는 린트 기준 요약이다.
@@ -1575,4 +1590,4 @@ View 개편 때 해당 코드와 함께 정리한다. 로직 층은 0건.
 2. ~~로직 개선 전 `context/fetch` 정제 로직에 characterization test 작성~~ ✅ 완료 (`src/context/fetch.test.tsx`)
 3. ~~3단계 내부 로직 개선~~ ✅ 완료 (2026-11-23)
 4. ~~View 개편~~ ✅ 완료 (2026-11-26, 기록: `docs/archive/VIEW_REDESIGN_PLAN.md`, 디렉터리 구조: `docs/DIRECTORY_STRUCTURE.md`)
-5. 백엔드 개편 (`docs/BACKEND_PLAN.md`): B-11까지 ✅. 다음 B-12 서버 조사·백업 → B-13 베타 → B-14 전환 → B-15 (절차: `docs/DEPLOY_RUNBOOK.md`). 그 밖에 번들 줄이기 제안(ISSUES V15)
+5. 백엔드 개편 (`docs/BACKEND_PLAN.md`): B-12까지 ✅, B-13 베타 의견 반영 중 → B-14 전환 → B-15 (절차: `docs/DEPLOY_RUNBOOK.md`). 그 밖에 번들 줄이기 제안(ISSUES V15)

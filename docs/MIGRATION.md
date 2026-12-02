@@ -9,7 +9,7 @@
 | 1. CRA → Vite | ✅ 완료 (잔여물 처리 완료) |
 | 2. JS → TS 100% 전환 | ✅ 완료 (2026-11-20, `src`의 JS 0개, 계획: `docs/archive/TS_MIGRATION_PLAN.md`) |
 | 3. 내부 로직 개선 | ✅ 완료 (2026-11-23, 계획: `docs/archive/LOGIC_IMPROVEMENT_PLAN.md`. 3-6은 폐기하고 알림 기능 삭제) |
-| 백엔드 개편 | 🚧 베타 테스트 중 (2026-11-27~, `api3.0` → B-8부터 `dev`, 계획: `docs/BACKEND_PLAN.md`). B-1 ~ B-12 ✅ · **B-13 베타 배포 ✅, 테스터 의견 반영 중** (`https://test.158-180-85-102.sslip.io/`), 다음은 B-14 운영 전환 (`docs/DEPLOY_RUNBOOK.md`) |
+| 백엔드 개편 | ✅ **운영 전환 완료 (2026-12-02)** (2026-11-27~, `api3.0` → B-8부터 `dev`, 계획: `docs/BACKEND_PLAN.md`). B-1 ~ B-14 ✅ (`semachi.net` = 새 서버·새 화면), 다음은 B-15 마무리. 남은 서버 일: 옛 pm2 정리·DB 비밀번호 (`docs/DEPLOY_RUNBOOK.md` B-14 "남은 일") |
 | View 개편 | ✅ **완료 (2026-11-26, V-0 ~ V-7)**: V-0·V-1 ✅, **V-2 합주표 ✅ (2026-11-25, 1~32차 + 마무리)**, **V-3 팀 ✅ (2026-11-26, 1~17차 + 마무리)**, V-4 날적이 ✅, V-5 공지 ✅, **V-6 일괄 정리 ✅**, **V-7 마무리 ✅ (2026-11-26)** (브랜치 `ui3.0`, 계획: `docs/archive/VIEW_REDESIGN_PLAN.md`) |
 
 ## 작업 로그
@@ -1595,6 +1595,20 @@ ID마다 커밋을 나눴다. 각 커밋에서 해당 테스트 기대값을 함
 
 **검증:** `pnpm typecheck`(웹) ✅ / 웹 테스트 ✅ 247/247 / `pnpm lint` → 에러 0·경고 0 / `format:check` ✅
 
+### 2026-12-02 — 백엔드 개편 B-14: 운영 전환
+
+- 미리: 저장소 주인이 `DEPLOY_PRODUCTION=true`, `dev`(`23a1e12`) 베타 배포 초록, 서버 설정 파일 확인. 절차서에 "미리 해 둘 것" (`aab7472`)
+- 지금 → 바꾼 후
+  - `semachi.net`: 옛 웹(pm2 `index-prod`)·옛 API(pm2 `cookie_back`, `:8081`) → 새 웹·새 API (Docker `web`·`api`, Caddy 뒤 `/api`). `main`이 처음으로 새 코드 (`aab7472`, 빨리 감기)
+  - 옛 서버: 멈춤 (`pm2 stop`, 목록에서 지우기는 하루 뒤)
+  - DB: 합주 111개의 `type` 삭제, 지난 일회성 합주 92개 삭제 (운영 api의 정리 작업 첫 실행, 활동 기록 "합주 자동 삭제"). 남은 합주 19개
+  - PIN: **평문 그대로 (사용자 결정, PIN 해시는 하지 않음)**, 운영도 `PIN_HASH=false`
+  - 베타 api: 꺼 둠 (필요할 때 켠다)
+- 미룬 것: DB 비밀번호 바꾸기 (Atlas 담당자 부재), 옛 pm2 목록 정리 (하루 뒤) → `docs/DEPLOY_RUNBOOK.md` B-14 "남은 일"
+- 상세 순서·숫자: `docs/BACKEND_PLAN.md` B-14 결과
+
+**확인:** 서버 `api`·`web` healthy, 운영 api 로그 정리 작업 `onceEnsembles: 92`, 사용자가 `semachi.net` 새 화면·팀·합주·관리자 화면 확인
+
 ## 남은 일
 
 > 발견된 문제 전체(백엔드·버그·구조·View·환경)는 `docs/ISSUES.md`에 ID별로 정리했다. 아래 표는 린트 기준 요약이다.
@@ -1640,4 +1654,4 @@ View 개편 때 해당 코드와 함께 정리한다. 로직 층은 0건.
 2. ~~로직 개선 전 `context/fetch` 정제 로직에 characterization test 작성~~ ✅ 완료 (`src/context/fetch.test.tsx`)
 3. ~~3단계 내부 로직 개선~~ ✅ 완료 (2026-11-23)
 4. ~~View 개편~~ ✅ 완료 (2026-11-26, 기록: `docs/archive/VIEW_REDESIGN_PLAN.md`, 디렉터리 구조: `docs/DIRECTORY_STRUCTURE.md`)
-5. 백엔드 개편 (`docs/BACKEND_PLAN.md`): B-12까지 ✅, B-13 베타 의견 반영 중 → B-14 전환 → B-15 (절차: `docs/DEPLOY_RUNBOOK.md`). 그 밖에 번들 줄이기 제안(ISSUES V15)
+5. 백엔드 개편 (`docs/BACKEND_PLAN.md`): B-14 운영 전환까지 ✅ (2026-12-02) → B-15 마무리 (남은 서버 일: `docs/DEPLOY_RUNBOOK.md` B-14 "남은 일"). 그 밖에 번들 줄이기 제안(ISSUES V15)

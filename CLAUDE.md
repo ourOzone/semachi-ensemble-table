@@ -11,7 +11,7 @@
 패키지 매니저는 pnpm이다 (`package.json`의 `packageManager`로 버전 고정). npm/yarn을 쓰지 않는다.
 저장소 루트에서 실행하면 모든 패키지에 돈다. 하나만: `pnpm --filter @semachi/web <스크립트>` (`@semachi/server`·`@semachi/shared`).
 - 의존성 설치: `pnpm install` (패키지 추가는 `pnpm --filter <패키지> add <이름>`)
-- 웹 개발 서버: `pnpm dev` (웹은 같은 주소의 `/api`로 요청하고 Vite가 `https://semachi.net`으로 넘긴다. 운영 전환(B-14) 뒤부터 동작)
+- 웹 개발 서버: `pnpm dev` (웹은 같은 주소의 `/api`로 요청하고 Vite가 `https://semachi.net`(운영 서버)으로 넘긴다)
 - 내 PC 서버 (http://localhost:8081) + 다른 터미널에서 `pnpm dev:local` (웹을 이 서버에 연결):
   - `pnpm dev:server`: **운영 DB** (루트 `.env`, 실제 데이터가 바뀐다, 사용자 결정 2026-11-27). 사용자가 직접 실행하고, Claude는 실행하지 않는다
   - `pnpm dev:server:sample`: 메모리 MongoDB + 예시 데이터 (마스터 PIN `0000`). Claude가 확인할 때는 이것만. 데이터 지우기: `pnpm --filter @semachi/server dev:sample:reset`
@@ -37,7 +37,7 @@
 - 뮤테이션 검사 등 스크립트로 테스트 결과를 판정할 때는 원본이 통과하는지(기준선)를 먼저 확인하고, 종료 코드가 아니라 출력의 `Tests N failed`로 판정한다.
 
 ## 작업 범위
-- 백엔드 개편 중이다 (2026-11-27~, `api3.0`에서 시작해 B-8부터 `dev`): 지금은 B-13 베타 테스트 중이라 **`dev`에서 직접 작업한다** (사용자 결정 2026-11-30, 혼자 작업). `dev` 푸시 = 베타 자동 배포(`https://test.158-180-85-102.sslip.io/`, 문서의 `test.semachi.net`은 기본값), `main` = 운영(B-14부터). 사용자가 서버 코드(옛 `api.js`, 지금 `apps/server`) 수정 권한을 줬다. 백엔드 작업은 `docs/BACKEND_PLAN.md`의 단계·사전 결정·멈추고 보고할 조건을 따른다. 베타는 운영과 같은 DB를 쓰므로 B-14 전에는 옛 서버·옛 웹이 읽을 수 있는 모양으로만 저장한다 (사전 결정 10).
+- 백엔드 개편: B-14 운영 전환 완료 (2026-12-02, `semachi.net` = 새 서버), 다음은 B-15 마무리. **`dev`에서 직접 작업한다** (사용자 결정 2026-11-30, 혼자 작업). `dev` 푸시 = 베타 자동 배포(`https://test.158-180-85-102.sslip.io/`, 문서의 `test.semachi.net`은 기본값. 베타 api는 평소 꺼 두고 배포하면 다시 켜진다), `main` 푸시 = **운영 자동 배포** (사용자가 푸시). 운영·베타는 같은 DB다. 사용자가 서버 코드(`apps/server`) 수정 권한을 줬다. 백엔드 작업은 `docs/BACKEND_PLAN.md`의 단계·사전 결정·멈추고 보고할 조건을 따른다. PIN은 평문으로 둔다 (사용자 결정 2026-12-02, `PIN_HASH=false`).
 - 서버 데이터를 확인할 때는 값을 출력하지 않는다 (PIN 등). 테스트는 실제 서버·DB로 보내지 않는다.
 - 서버(OCI)·GitHub 설정은 사용자가 직접 한다. 명령과 화면 위치를 단계마다 안내한다.
 - **안내 규칙 (사용자 결정):** 사용자는 프론트엔드만 해 봤고 백엔드·Docker·CI/CD·서버 운영은 처음이라, 따라가며 배우는 것이 목표다. 새 개념은 처음 나올 때 "무엇·왜·안 쓰면 어떻게 되는지"를 짧게 먼저 설명하고, 서버 명령은 한 번에 하나씩 (하는 일·예상 출력·성공 확인·되돌리기와 함께) 준다. 단계가 끝나면 `docs/LEARNING_NOTES.md`에 배운 것을 남긴다 (`docs/BACKEND_PLAN.md` "안내 방식").

@@ -260,6 +260,21 @@
 - 2-1의 새 DB 비밀번호는 Atlas의 "Autogenerate Secure Password"로 (영문·숫자만이라 주소 안에서 따로 바꿔 쓸 문자가 없다. `@`·`:`·`/` 등이 있으면 주소가 깨진다)
 - 8의 `main` 합치기: `main`이 `dev`의 조상이라 🖥 `git push origin dev:main`(빨리 감기)이면 된다. 푸시 뒤 이미지 빌드·배포에 15분쯤 → 2~9 전체 40분~1시간
 
+**전환 결과 (2026-12-02 ✅)**: 1~4·6~9 완료. 5(PIN 해시)는 하지 않음 (사용자 결정, `production.env`의 `PIN_HASH=false`), 2-1(DB 비밀번호)은 미룸, 10은 해당 없음, 베타 api는 꺼 둠. 상세는 `docs/BACKEND_PLAN.md` B-14 결과
+
+**남은 일**
+- 8-1 (12/3 이후, 문제가 없으면): 🌐 `sudo pm2 delete cookie_back index-prod back` → `sudo pm2 save`
+- DB 비밀번호 바꾸기 (Atlas에 들어갈 수 있게 되면. ①~③을 이어서, 운영이 몇 초 끊긴다):
+  1. 🔧 Atlas → Security → Database Access → 그 사용자 → Edit → Edit Password → Autogenerate Secure Password → Copy → Update User (1분 기다림)
+  2. 🌐 `cd /srv/semachi && cp production.env production.env.bak && cp beta.env beta.env.bak && read -rsp '새 비밀번호: ' NEWPW && echo && sed -i -E "s#^(MONGO_DB=['\"]?mongodb(\+srv)?://[^:/]+:)[^@]*@#\1${NEWPW}@#" production.env beta.env && unset NEWPW && diff -q production.env production.env.bak; diff -q beta.env beta.env.bak`
+     - 하는 일: 두 파일을 `.bak`으로 복사하고, 화면에 보이지 않게 받은 새 비밀번호로 `MONGO_DB` 안의 비밀번호만 바꾼다 / 확인: `… differ` 두 줄
+  3. 🌐 `docker compose up -d --force-recreate api` → `docker compose ps`에서 `api`가 `healthy` (healthy = DB에 연결됨). 베타를 켜 두었으면 `api-beta`도
+  4. 🌐 확인되면 `rm production.env.bak beta.env.bak` (옛 비밀번호가 들어 있다)
+  - 되돌리기: `.bak`을 원래 이름으로 → Atlas 비밀번호를 옛것으로(옛 값은 `/home/ubuntu/smch3/.env`) → 3
+- 🌐 `rm caddy.env.bak` (확인이 끝났으면)
+
+**전환 때의 순서표** (기록)
+
 | # | 할 일 | 명령 / 위치 | 되돌리기 |
 |---|---|---|---|
 | 1 | 직전 백업 + 내 PC로 복사 | 🌐 `bash backup.sh` → 🖥 `scp …` | – |
@@ -331,3 +346,5 @@ docker compose run --rm --no-deps api node scripts/hash-pins.ts             # �
 ### 베타를 평소에 꺼 두기 (메모리가 빠듯할 때)
 
 `docker compose stop api-beta web-beta` → 쓸 때 `docker compose up -d api-beta web-beta`. 그동안 베타 주소는 502.
+
+전환 뒤(2026-12-02)부터 베타 api는 평소 꺼 둔다 (사용자 결정). `dev`에 푸시하면 베타 배포가 `api-beta`·`web-beta`를 다시 켠다 → 다 쓰면 다시 `docker compose stop api-beta`.

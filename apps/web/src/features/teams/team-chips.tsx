@@ -116,7 +116,15 @@ const TeamChips = ({ teams, eventGroups, onAddTeam, loading = false }: TeamChips
         </>
     );
 
-    const addButton = <AddPill label="팀 추가" onClick={onAddTeam} compact={scrolled} />;
+    // 모바일은 "전체" 버튼과 같은 테두리 (베타 의견 2026-12-02). PC는 "전체"가 없어 테두리 없이 (크기는 같게 투명 테두리)
+    const addButton = (
+        <AddPill
+            label="팀 추가"
+            onClick={onAddTeam}
+            compact={scrolled}
+            className="border border-neutral-300 md:border-transparent"
+        />
+    );
 
     return (
         <>

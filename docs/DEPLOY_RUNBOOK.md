@@ -253,6 +253,13 @@
 
 > 시간을 정해 미리 공지한다. 순서를 바꾸지 않는다. 2부터 9까지 `semachi.net`은 "점검 중" 안내가 나온다 (Caddy, 옛 웹이 꺼져 있을 때).
 
+**미리 해 둘 것 (서비스를 내리지 않는다, 2026-12-02 추가)**
+- 🔧 `dev`의 마지막 커밋이 Actions "배포"에서 초록이고 베타에 올라가 있다 (이 커밋이 그대로 `main`이 된다)
+- 🔧 저장소 주인에게 Variables `DEPLOY_PRODUCTION` = `true`를 미리 부탁한다. 운영 배포는 `main` 푸시 때만 일어나므로, `main`에 푸시하지 않는 한 미리 켜 두어도 아무 일도 없다 (전환 중에 주인을 기다리지 않게)
+- 🌐 설정 파일 확인 (값은 출력하지 않음): `cd /srv/semachi && grep -cE '^(MONGO_DB|MASTER_PIN)=.' production.env && grep -E '^(PIN_HASH|LOG_LEVEL|BETA_AUTH|PROD_WEB_UPSTREAM)=' production.env caddy.env` → `2`, `PIN_HASH=true`, `LOG_LEVEL=info`, `BETA_AUTH=no-auth`, `PROD_WEB_UPSTREAM=host.docker.internal:8080`
+- 2-1의 새 DB 비밀번호는 Atlas의 "Autogenerate Secure Password"로 (영문·숫자만이라 주소 안에서 따로 바꿔 쓸 문자가 없다. `@`·`:`·`/` 등이 있으면 주소가 깨진다)
+- 8의 `main` 합치기: `main`이 `dev`의 조상이라 🖥 `git push origin dev:main`(빨리 감기)이면 된다. 푸시 뒤 이미지 빌드·배포에 15분쯤 → 2~9 전체 40분~1시간
+
 | # | 할 일 | 명령 / 위치 | 되돌리기 |
 |---|---|---|---|
 | 1 | 직전 백업 + 내 PC로 복사 | 🌐 `bash backup.sh` → 🖥 `scp …` | – |

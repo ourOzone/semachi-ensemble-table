@@ -17,7 +17,7 @@ import {
     scrollAreaClassName,
     sheetClassName,
 } from '@/components/sheet/drawer-parts';
-import { useKeyboardSheet } from '@/components/sheet/keyboard-sheet';
+import { useHideWhileTyping, useKeyboardSheet } from '@/components/sheet/keyboard-sheet';
 import PinStep from '@/components/sheet/pin-step';
 import { linkify } from '@/lib/linkify';
 import { cn } from '@/lib/utils';
@@ -45,10 +45,6 @@ interface NoticeDrawerProps {
 
 /** "2026.11.26" (올린 날짜) */
 const formatDate = (ms: number) => dayjs(ms).format('YYYY.MM.DD');
-
-/** 터치 화면(휴대폰·태블릿): 글을 쓰는 동안 아래 버튼을 숨긴다 (팀 추가·날적이와 같음) */
-const isTouch = () =>
-    typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
 
 const MIN_ROWS = 4;
 const MAX_ROWS = 10;
@@ -80,6 +76,8 @@ const NoticeDrawer = ({ notices, onAdd, checkExists, onDelete }: NoticeDrawerPro
     }
 
     const sheet = useKeyboardSheet(open && step !== 'list');
+    // 글을 쓰는 동안 아래 버튼을 숨긴다 (팀 추가·날적이와 같음)
+    const hideFooter = useHideWhileTyping(editing);
 
     const goPin = (next: 'addPin' | 'delete') => {
         setPinKey((n) => n + 1);
@@ -205,7 +203,7 @@ const NoticeDrawer = ({ notices, onAdd, checkExists, onDelete }: NoticeDrawerPro
                     <div
                         className={cn(
                             'border-t border-neutral-100 bg-surface px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] md:px-7',
-                            (sheet.keyboardOpen || (editing && isTouch())) && 'hidden',
+                            hideFooter && 'hidden',
                         )}
                     >
                         <button

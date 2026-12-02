@@ -33,7 +33,7 @@ import {
     Segmented,
     useSectionScroll,
 } from '@/components/sheet/form-parts';
-import { useKeyboardSheet } from '@/components/sheet/keyboard-sheet';
+import { useHideWhileTyping, useKeyboardSheet } from '@/components/sheet/keyboard-sheet';
 import { PIN_LENGTH, PinSlots } from '@/components/sheet/pin-step';
 import { days, demoNames } from '@/constants/index';
 import { cn } from '@/lib/utils';
@@ -140,7 +140,6 @@ const AddTeamDrawer = ({ mode = 'add', onSubmit, onUpdate }: AddTeamDrawerProps)
                         edit={mode === 'update' ? target : null}
                         onSubmit={onSubmit}
                         onUpdate={onUpdate}
-                        keyboardOpen={sheet.keyboardOpen}
                     />
                 )}
             </DrawerContent>
@@ -148,10 +147,6 @@ const AddTeamDrawer = ({ mode = 'add', onSubmit, onUpdate }: AddTeamDrawerProps)
         </Drawer>
     );
 };
-
-/** 터치 화면(휴대폰·태블릿): 글자를 쓰는 동안 "다음" 버튼을 숨긴다 */
-const isTouch = () =>
-    typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
 
 /** 글자 입력칸 (팀명·팀원·셋리스트) */
 const isTextField = (el: EventTarget | null) =>
@@ -161,12 +156,9 @@ const AddTeamForm = ({
     edit,
     onSubmit,
     onUpdate,
-    keyboardOpen,
 }: Omit<AddTeamDrawerProps, 'mode'> & {
     /** 수정할 팀의 지금 값 (팀 추가면 null) */
     edit: EditTeamTarget | null;
-    /** 화면 키보드가 열려 있는지 (keyboardSheet) */
-    keyboardOpen: boolean;
 }) => {
     const [step, setStep] = useState<'form' | 'pin'>('form');
     // 고르거나 다 쓰면 그 소제목을 맨 위로 (팀원·셋리스트는 맨 아래로), 합주 잡기 Drawer와 같은 방식 (V-3 14차)
@@ -178,6 +170,9 @@ const AddTeamForm = ({
     const [submitting, setSubmitting] = useState(false);
     // 글자를 쓰는 중 (입력칸에 포커스). 입력칸 사이를 옮겨 다니는 동안은 계속 쓰는 중
     const [editing, setEditing] = useState(false);
+    // 휴대폰에서 글자를 쓰는 동안은 "다음" 버튼을 숨긴다 (V-3 11차): 키보드 위에 딸려 올라와
+    // 팀명만 쓰고 눌러야 할 것처럼 보였다 (팀원·셋리스트를 건너뛰고 PIN으로 넘어감). PIN 단계에서 먼저 돌려주기 전에 부른다 (훅 순서)
+    const hideFooter = useHideWhileTyping(editing);
     const [name, setName] = useState(edit?.name ?? '');
     // 팀명 칸의 예시: 세계적인 록 밴드 중 하나 (열 때마다 바뀜, 옛 Drawer와 같음)
     const [demoName] = useState(
@@ -256,9 +251,6 @@ const AddTeamForm = ({
               : setlistEmpty
                 ? '셋리스트'
                 : null;
-    // 휴대폰에서 글자를 쓰는 동안(키보드가 열려 있으면)은 "다음" 버튼을 숨긴다 (V-3 11차): 키보드 위에 딸려 올라와
-    // 팀명만 쓰고 눌러야 할 것처럼 보였다 (팀원·셋리스트를 건너뛰고 PIN으로 넘어감)
-    const hideFooter = keyboardOpen || (editing && isTouch());
     const ready = missing === null && !unchanged && !submitting;
 
     const setlistRows = Math.min(

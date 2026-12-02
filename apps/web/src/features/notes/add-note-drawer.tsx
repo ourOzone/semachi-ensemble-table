@@ -16,7 +16,7 @@ import {
     sheetClassName,
 } from '@/components/sheet/drawer-parts';
 import { Section } from '@/components/sheet/form-parts';
-import { useKeyboardSheet } from '@/components/sheet/keyboard-sheet';
+import { useHideWhileTyping, useKeyboardSheet } from '@/components/sheet/keyboard-sheet';
 import { PIN_LENGTH, PinSlots } from '@/components/sheet/pin-step';
 import { cn } from '@/lib/utils';
 import { useDrawerStore } from '@/stores/drawer';
@@ -67,30 +67,19 @@ const AddNoteDrawer = ({ onSubmit }: AddNoteDrawerProps) => {
                 overlayClassName={overlayClassName}
                 handleClassName="absolute inset-x-0 top-2.5 z-10 mt-0 w-10 bg-neutral-300"
             >
-                {session > 0 && (
-                    <AddNoteForm
-                        key={session}
-                        onSubmit={onSubmit}
-                        keyboardOpen={sheet.keyboardOpen}
-                    />
-                )}
+                {session > 0 && <AddNoteForm key={session} onSubmit={onSubmit} />}
             </DrawerContent>
             {sheet.cover}
         </Drawer>
     );
 };
 
-/** 터치 화면(휴대폰·태블릿): 글을 쓰는 동안 "다음" 버튼을 숨긴다 (팀 추가와 같음) */
-const isTouch = () =>
-    typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
-
-const AddNoteForm = ({
-    onSubmit,
-    keyboardOpen,
-}: AddNoteDrawerProps & { keyboardOpen: boolean }) => {
+const AddNoteForm = ({ onSubmit }: AddNoteDrawerProps) => {
     const [step, setStep] = useState<'form' | 'pin'>('form');
     const [text, setText] = useState('');
     const [editing, setEditing] = useState(false);
+    // 휴대폰에서 글자를 쓰는 동안 아래 버튼을 숨길지 (PIN 단계에서 먼저 돌려주기 전에 부른다: 훅 순서)
+    const hideFooter = useHideWhileTyping(editing);
     // 공백·줄바꿈만 있는 글은 남길 수 없다 (V-4, 이전: 그대로 남겨졌다). 앞뒤 공백은 빼고 보낸다
     const trimmed = text.trim();
 
@@ -103,7 +92,6 @@ const AddNoteForm = ({
         );
     }
 
-    const hideFooter = keyboardOpen || (editing && isTouch());
     const ready = trimmed.length > 0;
     const rows = Math.min(Math.max(text.split('\n').length, MIN_ROWS), MAX_ROWS);
 

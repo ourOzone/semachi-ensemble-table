@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { LOCKED_SCROLL_VAR, lockPageScroll } from '@/lib/page-scroll-lock';
@@ -15,8 +15,6 @@ import { LOCKED_SCROLL_VAR, lockPageScroll } from '@/lib/page-scroll-lock';
 export function useKeyboardSheet(inputsOpen: boolean): {
     style: CSSProperties;
     cover: ReactNode;
-    /** 화면 키보드가 열려 있는지 (보이는 영역이 줄었는지). 키보드를 쓰는 동안 아래 버튼을 숨길 때 (팀 추가, V-3 11차) */
-    keyboardOpen: boolean;
 } {
     // 화면 키보드가 열리면 내용을 보이는 영역의 아래 끝(키보드 바로 위)까지 올리고, 그 안에 들어가게 한다 (hooks/use-keyboard-inset).
     // Drawer 자체는 화면 맨 아래에 둔 채 키보드 높이만큼 아래 여백을 준다: Drawer의 흰 바탕이 키보드 뒤까지 덮어,
@@ -43,7 +41,46 @@ export function useKeyboardSheet(inputsOpen: boolean): {
         inputsOpen && visibleBottom !== null ? (
             <KeyboardCover visibleBottom={visibleBottom} />
         ) : null;
-    return { style, cover, keyboardOpen: inset > 0 };
+    return { style, cover };
+}
+
+/** 이만큼 넘게 보이는 영역이 줄면 화면 키보드가 열린 것으로 본다 (px, 키보드는 보통 250px 넘게) */
+const KEYBOARD_MIN_HEIGHT = 120;
+
+/** 터치 화면(휴대폰·태블릿) */
+const isTouch = () =>
+    typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
+
+/**
+ * 휴대폰에서 글자를 쓰는 동안 아래 버튼("다음" 등)을 숨길지 (V-3 11차: 키보드 위에 딸려 올라와 눌러야 할 것처럼 보였다).
+ * 팀 추가·수정, 날적이 남기기, 공지 올리기가 쓴다.
+ *
+ * - 키보드가 열려 있으면 숨긴다
+ * - 터치 화면에서 입력칸을 누른 뒤 키보드가 올라오기 전(애니메이션 중)에도 숨긴다
+ * - 그 뒤 키보드가 한 번 열렸다가 닫히면, 입력칸에 포커스가 남아 있어도 다시 보인다 (베타 의견 2026-12-02):
+ *   안드로이드(갤럭시 S26·폴드7)는 뒤로 가기·키보드 내리기 버튼으로 키보드를 닫아도 입력칸의 포커스가 빠지지 않는다.
+ *   이전에는 "포커스가 있으면 숨김"이라 빈 곳을 한 번 더 누를 때까지 버튼이 나오지 않았다 (아이폰은 "완료"가 포커스를 뺀다)
+ * - 키보드가 열렸는지는 보이는 영역 아래가 가려졌는지(inset), 또는 글을 쓰기 시작한 뒤 보이는 영역이 키보드만큼 줄었는지로 본다
+ *   (키보드가 페이지 전체 높이를 줄이는 브라우저에서는 가려진 높이가 0이다)
+ * - 키보드를 알아볼 수 없는 기기에서는 이전처럼 포커스가 있는 동안 숨긴다
+ *
+ * @param editing 글자 입력칸에 포커스가 있는지
+ */
+export function useHideWhileTyping(editing: boolean): boolean {
+    const { inset, viewportHeight } = useKeyboardInset();
+    const height = viewportHeight ?? 0;
+    // 이번에 글을 쓰기 시작한 뒤의 가장 큰 보이는 높이(키보드가 없을 때)와, 그 사이 키보드가 열린 적이 있는지.
+    // 이전 렌더의 값으로 다음 값을 정하므로 렌더 중에 바꾼다 (값이 같으면 다시 그리지 않는다)
+    const [session, setSession] = useState({ editing, maxHeight: height, keyboardSeen: false });
+    let next = session;
+    if (editing !== next.editing) next = { editing, maxHeight: height, keyboardSeen: false };
+    if (height > next.maxHeight) next = { ...next, maxHeight: height };
+    const keyboardOpen =
+        inset > 0 ||
+        (editing && viewportHeight !== null && next.maxHeight - height > KEYBOARD_MIN_HEIGHT);
+    if (editing && keyboardOpen && !next.keyboardSeen) next = { ...next, keyboardSeen: true };
+    if (next !== session) setSession(next);
+    return keyboardOpen || (editing && isTouch() && !next.keyboardSeen);
 }
 
 /** KeyboardCover가 보이는 영역 아래 끝보다 얼마나 위에서 시작하는지 (Drawer 아래에 숨는 부분, 줄바꿈 오차 여유) */
